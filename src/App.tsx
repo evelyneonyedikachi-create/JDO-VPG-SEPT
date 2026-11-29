@@ -66,8 +66,9 @@ import {
   MATH_COMPLETED_RECORDS_KEY,
 } from './services/mathProgressService';
 import { sanitizeCurriculumWords } from './services/vocabularyLinguisticService';
+import { SchoolHub } from './components/SchoolHub';
 
-type MainView = 'heute' | 'woerter' | 'mathe' | 'ueben' | 'bildgeschichte' | 'sterne' | 'games';
+type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne' | 'games';
 
 function getTodayDayOfWeek(): DayOfWeek {
   const day = new Date().getDay(); // 0 is Sunday, 1 is Monday ...
@@ -775,7 +776,7 @@ export default function App() {
               <h1 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
                 <span>JD LernPlayground</span>
                 <span className="text-xs uppercase font-black tracking-wider px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 hidden sm:inline">
-                  Deutsch 4. Klasse
+                  Deutsch 3. Klasse
                 </span>
               </h1>
             </div>
@@ -823,6 +824,20 @@ export default function App() {
               }`}
             >
               ➕ Mathe
+            </button>
+
+            <button
+              onClick={() => {
+                playChime('click');
+                setCurrentView('schule');
+              }}
+              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
+                currentView === 'schule'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              🐒 Schule
             </button>
 
             <button
@@ -960,6 +975,12 @@ export default function App() {
             ➕ Mathe
           </button>
           <button
+            onClick={() => setCurrentView('schule')}
+            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'schule' ? 'bg-emerald-600 text-white' : 'text-slate-700'}`}
+          >
+            🐒 Schule
+          </button>
+          <button
             onClick={() => setCurrentView('ueben')}
             className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'ueben' ? 'bg-indigo-600 text-white' : 'text-slate-700'}`}
           >
@@ -1062,6 +1083,9 @@ export default function App() {
                   onUpdateMathProgress={(updated) => setMathProgress(updated)}
                 />
               )}
+
+              {/* VIEW: SCHULE & TIER-PRÄSENTATION (3. Klasse) */}
+              {currentView === 'schule' && <SchoolHub />}
 
               {/* VIEW 2: MEINE LERNWÖRTER (Word Explorer, Lernwörter 1 & 2, Flashcards, Pronoun Sentence Tables) */}
               {currentView === 'woerter' && (
