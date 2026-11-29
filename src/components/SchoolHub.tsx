@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { MonkeyTraining } from './MonkeyTraining';
 
 type PracticeTask =
   | { id: string; type: 'choice'; area: string; prompt: string; options: string[]; answer: string; hint: string }
@@ -126,7 +127,7 @@ const KEYWORDS = {
   'Spannende Fakten': ['lebt oft in Gruppen', 'klettert gut', 'lernt schnell', 'kommuniziert mit Lauten und Mimik'],
 };
 
-export function SchoolHub() {
+export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week:number)=>void;earnedWeeks?:number[]}) {
   const [tab, setTab] = useState<'school' | 'presentation'>('presentation');
   const [profile, setProfile] = useState<MonkeyProfile>(() => {
     try {
@@ -311,6 +312,7 @@ export function SchoolHub() {
 
       {tab === 'presentation' && (
         <>
+          <MonkeyTraining onWeeklyReward={onWeeklyReward} earnedWeeks={earnedWeeks}/>
           <section className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-3xl shadow-md p-6 sm:p-8">
             <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
               <div>
