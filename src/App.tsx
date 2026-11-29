@@ -1085,7 +1085,7 @@ export default function App() {
               )}
 
               {/* VIEW: SCHULE & TIER-PRÄSENTATION (3. Klasse) */}
-              {currentView === 'schule' && <SchoolHub />}
+              {currentView === 'schule' && <SchoolHub earnedWeeks={[0,1,2].filter(w=>completedRecords.some(r=>r.id==='school_monkey_week_'+w))} onWeeklyReward={w=>{if(!Number.isInteger(w)||w<0||w>2||completedRecords.some(r=>r.id==='school_monkey_week_'+w))return;handleRecordCompletedExercise({id:'school_monkey_week_'+w,taskId:'school_monkey_week_'+w,weekId:currentWeekId,day:'saturday',pointsEarned:10,completedAt:Date.now()});}} />}
 
               {/* VIEW 2: MEINE LERNWÖRTER (Word Explorer, Lernwörter 1 & 2, Flashcards, Pronoun Sentence Tables) */}
               {currentView === 'woerter' && (
