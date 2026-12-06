@@ -15,6 +15,8 @@ export interface PersistedUserProgress {
     pointsWeek: number;
     cumulativePoints: number;
     lastDate: string;
+    rewardAnchor?:number;
+    rewardVersion?:number;
   };
   skippedExercises?: any[];
   pausedSession?: any;
