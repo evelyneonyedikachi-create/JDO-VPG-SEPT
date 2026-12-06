@@ -12,8 +12,8 @@ export function OwnWriting({id,value,onChange,disabled=false}:{id:string;value:s
  {error&&<p className="text-amber-800 font-bold">{error}</p>}
  <label className="block font-bold text-slate-700">{mode==='pen'?'Bestätigter Text':'Deine Antwort'}<textarea disabled={disabled} rows={5} value={value} onChange={e=>onChange(e.target.value)} className="block w-full rounded-xl border-2 border-slate-300 p-4 text-xl leading-relaxed" placeholder="Schreibe in deinen eigenen Worten …"/></label></div>
 }
-export async function checkOwnAnswer(text:string,context:string):Promise<{ok:boolean;feedback:string;unavailable?:boolean}>{
- try{const r=await fetch('/api/check-learning-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,context})});if(!r.ok)throw Error();const j=await r.json();return {ok:j.ok===true,feedback:typeof j.feedback==='string'?j.feedback:'Bitte überprüfe deinen Satz.'}}catch{return {ok:false,unavailable:true,feedback:'Die Überprüfung ist gerade nicht verfügbar. Dein Text bleibt gespeichert. Bitte versuche es später erneut.'}}
+export async function checkOwnAnswer(text:string,context:string,mode?:'story'):Promise<{ok:boolean;feedback:string;unavailable?:boolean;bonus?:boolean}>{
+ try{const r=await fetch('/api/check-learning-answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,context,mode})});if(!r.ok)throw Error();const j=await r.json();return {ok:j.ok===true,bonus:j.bonus===true,feedback:typeof j.feedback==='string'?j.feedback:'Bitte überprüfe deinen Satz.'}}catch{return {ok:false,unavailable:true,feedback:'Die Überprüfung ist gerade nicht verfügbar. Dein Text bleibt gespeichert. Bitte versuche es später erneut.'}}
 }
 
 export function ParentWritingReview({onApprove,disabled=false}:{onApprove:()=>void;disabled?:boolean}){
