@@ -213,23 +213,18 @@ export default function App() {
     const todayRecords = completedRecords.filter((r) => r.day === activeDay);
     const calculatedPointsToday = todayRecords.reduce((sum, r) => sum + (r.pointsEarned ?? 4), 0);
 
-    const allRecordsPoints = completedRecords.reduce((sum, r) => sum + (r.pointsEarned ?? 4), 0);
-    const LIFETIME_POINTS_MIGRATION_FLOOR = 788;
-    const calculatedCumulativePoints = Math.max(LIFETIME_POINTS_MIGRATION_FLOOR, 400 + allRecordsPoints);
-
-    const pointsWeek = Math.min(
-      100,
-      Math.max(calculatedPointsWeek, persistedPointsState?.pointsWeek || 0)
-    );
-    const pointsToday = Math.max(
-      calculatedPointsToday,
-      persistedPointsState?.lastDate === todayKey ? (persistedPointsState?.pointsToday || 0) : 0
-    );
-    const cumulativePoints = Math.max(
-      788,
-      calculatedCumulativePoints,
-      persistedPointsState?.cumulativePoints || 0
-    );
+    // Parent-confirmed reconciliation: 988 points as of 6 December 2026.
+    // Earlier completion records remain intact but are already included in that balance.
+    const reconciliationAt = Date.parse('2026-12-06T16:00:00+01:00');
+    const fresh = new Map<string, CompletedExerciseRecord>();
+    for (const r of completedRecords) {
+      if (!r.completedAt || r.completedAt <= reconciliationAt) continue;
+      const key = (r.taskId || r.id) + ':' + r.day + ':' + normalizeWeekId(r.weekId);
+      if (!fresh.has(key)) fresh.set(key,r);
+    }
+    const cumulativePoints = Math.max(988 + Array.from(fresh.values()).reduce((sum,r)=>sum+Math.max(0,r.pointsEarned??4),0), persistedPointsState?.cumulativePoints || 0);
+    const pointsWeek = Math.min(100, calculatedPointsWeek);
+    const pointsToday = todayRecords.filter(r=>r.completedAt && new Date(r.completedAt).toISOString().slice(0,10)===todayKey).reduce((sum,r)=>sum+(r.pointsEarned??4),0);
 
     const computed = {
       pointsToday,
@@ -256,7 +251,7 @@ export default function App() {
 
     setCompletedRecords((prev) => {
       const exists = prev.some(
-        (r) => (r.id === canonicalRecord.id || r.taskId === canonicalRecord.id) && r.day === canonicalRecord.day
+        (r) => (r.id === canonicalRecord.id || r.taskId === canonicalRecord.taskId) && r.day === canonicalRecord.day && normalizeWeekId(r.weekId) === normalizeWeekId(canonicalRecord.weekId)
       );
       if (exists) return prev;
       const updated = [...prev, canonicalRecord];
@@ -581,7 +576,7 @@ export default function App() {
             const merged = {
               pointsToday: Math.max(prev?.pointsToday || 0, remote.pointsState.pointsToday || 0),
               pointsWeek: Math.max(prev?.pointsWeek || 0, remote.pointsState.pointsWeek || 0),
-              cumulativePoints: Math.max(788, prev?.cumulativePoints || 0, remote.pointsState.cumulativePoints || 0),
+              cumulativePoints: Math.max(988, prev?.cumulativePoints || 0, remote.pointsState.cumulativePoints || 0),
               lastDate: remote.pointsState.lastDate || todayKey,
             };
             try {
@@ -1105,7 +1100,7 @@ export default function App() {
                   pointsWeek={pointsState.pointsWeek}
                   cumulativePoints={pointsState.cumulativePoints}
                   onRewardStars={handleRewardStars}
-                  onAwardPoints={handleAwardPoints}
+                  onAwardPoints={() => { /* daily task rewards are recorded once by onRecordCompletedExercise */ }}
                   onRecordMistake={handleRecordMistake}
                   onOpenWorksheet={openPrintForDay}
                   onGoToBildgeschichte={() => setCurrentView('bildgeschichte')}
