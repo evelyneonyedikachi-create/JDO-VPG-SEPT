@@ -99,39 +99,28 @@ const PRACTICE_TASKS: PracticeTask[] = [
 ];
 
 const INITIAL_PROFILE: MonkeyProfile = {
-  animalName: 'Affe',
-  animalGroup: 'Säugetier',
-  size: 'Je nach Affenart unterschiedlich.',
-  color: 'Braun, schwarz, grau oder rötlich – je nach Art.',
-  appearance: 'Affen haben Fell, Hände und Füße zum Greifen. Viele haben lange Arme und manche einen langen Schwanz.',
-  specialFeatures: 'Viele Affen können sehr gut klettern. Sie sind geschickt und lernen schnell.',
-  habitat: 'Viele Affen leben in warmen Wäldern in Afrika, Asien sowie Mittel- und Südamerika. Manche Arten leben auch in offenen Landschaften.',
-  food: 'Viele Affen fressen Früchte, Blätter, Samen und manchmal Insekten. Die Nahrung ist je nach Affenart verschieden.',
-  facts: 'Viele Affen leben in Gruppen. Sie verständigen sich mit Lauten, Gesichtsausdrücken und Bewegungen. Manche Affen benutzen einfache Werkzeuge.',
+ animalName:'Igel', animalGroup:'Säugetier', size:'Etwa 20 bis 30 cm (Braunbrustigel).', color:'Braune und graue Stacheln, braunes Fell.',
+ appearance:'Der Igel hat eine spitze Schnauze, kleine Augen, vier kurze Beine und viele Stacheln auf dem Rücken.',
+ specialFeatures:'Bei Gefahr rollt er sich zu einer Kugel zusammen. Seine Stacheln schützen ihn.',
+ habitat:'Der Igel lebt in Österreich und anderen Teilen Europas. Er mag Gärten, Hecken, Wiesen und Waldränder.',
+ food:'Er frisst vor allem Insekten, Käfer, Larven und Regenwürmer.',
+ facts:'Der Igel ist vor allem nachts aktiv. Im Winter hält er Winterschlaf. Ein erwachsener Igel hat mehrere Tausend Stacheln.',
 };
-
 const PRESENTATION_SENTENCES = [
-  'Mein Tier ist der Affe.',
-  'Affen sind Säugetiere.',
-  'Affen haben Fell und können gut greifen.',
-  'Viele Affen leben in warmen Wäldern.',
-  'Sie fressen zum Beispiel Früchte, Blätter und Samen.',
-  'Viele Affen können sehr gut klettern.',
-  'Viele Affen leben in Gruppen und verständigen sich miteinander.',
+ 'Mein Tier ist der Igel.', 'Der Igel ist ein Säugetier.', 'Er hat eine spitze Schnauze und viele Stacheln.', 'Er lebt zum Beispiel in Gärten und Hecken.', 'Er frisst vor allem Insekten und Regenwürmer.', 'Bei Gefahr rollt er sich zusammen.', 'Im Winter hält er Winterschlaf.'
 ];
-
 const KEYWORDS = {
-  Aussehen: ['Fell', 'lange Arme', 'greifen', 'manche mit Schwanz'],
-  Lebensraum: ['warme Wälder', 'Afrika', 'Asien', 'Mittel- und Südamerika'],
-  Nahrung: ['Früchte', 'Blätter', 'Samen', 'manchmal Insekten'],
-  'Spannende Fakten': ['lebt oft in Gruppen', 'klettert gut', 'lernt schnell', 'kommuniziert mit Lauten und Mimik'],
+ Aussehen:['Stacheln','spitze Schnauze','vier Beine','braunes Fell'],
+ Lebensraum:['Österreich','Gärten','Hecken','Waldränder'],
+ Nahrung:['Käfer','Insekten','Larven','Regenwürmer'],
+ 'Spannende Fakten':['nachtaktiv','rollt sich zusammen','Winterschlaf','viele Stacheln'],
 };
 
 export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week:number)=>void;earnedWeeks?:number[]}) {
   const [tab, setTab] = useState<'school' | 'presentation'>('presentation');
   const [profile, setProfile] = useState<MonkeyProfile>(() => {
     try {
-      const saved = localStorage.getItem('jd_monkey_presentation_profile');
+      const saved = localStorage.getItem('jd_igel_presentation_profile');
       return saved ? JSON.parse(saved) : INITIAL_PROFILE;
     } catch {
       return INITIAL_PROFILE;
@@ -139,7 +128,7 @@ export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week
   });
   const [checkedSteps, setCheckedSteps] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('jd_monkey_presentation_steps');
+      const saved = localStorage.getItem('jd_igel_presentation_steps');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -153,13 +142,13 @@ export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week
 
   useEffect(() => {
     try {
-      localStorage.setItem('jd_monkey_presentation_profile', JSON.stringify(profile));
+      localStorage.setItem('jd_igel_presentation_profile', JSON.stringify(profile));
     } catch {}
   }, [profile]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('jd_monkey_presentation_steps', JSON.stringify(checkedSteps));
+      localStorage.setItem('jd_igel_presentation_steps', JSON.stringify(checkedSteps));
     } catch {}
   }, [checkedSteps]);
 
@@ -207,7 +196,7 @@ export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week
             </div>
             <h2 className="mt-3 text-3xl sm:text-4xl font-black text-slate-950">Schule & Tier-Präsentation</h2>
             <p className="mt-2 text-base sm:text-lg font-semibold text-slate-600">
-              Übungen aus dem aktuellen Schulstoff und Vorbereitung auf die Präsentation über den Affen.
+              Übungen aus dem aktuellen Schulstoff und Vorbereitung auf die Präsentation über den Igel.
             </p>
           </div>
           <div className="flex bg-slate-100 rounded-2xl p-1.5 border border-slate-200 self-start">
@@ -215,7 +204,7 @@ export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week
               onClick={() => setTab('presentation')}
               className={`px-4 py-2.5 rounded-xl font-black text-sm sm:text-base ${tab === 'presentation' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600'}`}
             >
-              🐒 Tier-Präsentation
+              🦔 Tier-Präsentation
             </button>
             <button
               onClick={() => setTab('school')}
@@ -317,12 +306,12 @@ export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week
             <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
               <div>
                 <p className="text-sm uppercase tracking-wider font-black text-emerald-100">Sachunterricht · Präsentationsvorbereitung</p>
-                <h3 className="mt-2 text-4xl sm:text-5xl font-black">🐒 Mein Tier: Affe</h3>
+                <h3 className="mt-2 text-4xl sm:text-5xl font-black">🦔 Mein Tier: Igel</h3>
                 <p className="mt-3 text-lg sm:text-xl font-bold text-emerald-50">
                   Genau nach dem Schul-Steckbrief: Aussehen, Lebensraum, Nahrung und spannende Fakten.
                 </p>
               </div>
-              <div className="text-8xl sm:text-9xl" aria-hidden="true">🐒</div>
+              <div className="text-8xl sm:text-9xl" aria-hidden="true">🦔</div>
             </div>
           </section>
 
@@ -350,9 +339,9 @@ export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week
             </div>
 
             <div className="mt-5 p-4 rounded-2xl bg-amber-50 border border-amber-200">
-              <p className="font-black text-amber-950">💡 Wichtig bei „Affe“</p>
+              <p className="font-black text-amber-950">💡 Wichtig bei „Igel“</p>
               <p className="mt-1 font-semibold text-amber-900">
-                Es gibt viele verschiedene Affenarten. Größe, Farbe, Lebensraum und Nahrung können sich unterscheiden. Deshalb sind die Angaben bewusst allgemein formuliert.
+                Die Angaben beziehen sich auf den Braunbrustigel, der auch in Österreich vorkommt. Igel sind Wildtiere und brauchen keine Milch.
               </p>
             </div>
           </section>
@@ -430,7 +419,7 @@ export function SchoolHub({onWeeklyReward,earnedWeeks=[]}:{onWeeklyReward?:(week
               {[
                 'Ich kenne den Namen und die Tiergruppe.',
                 'Ich kann das Aussehen erklären.',
-                'Ich weiß, wo Affen leben.',
+                'Ich weiß, wo Igel leben.',
                 'Ich kann etwas über die Nahrung sagen.',
                 'Ich kenne mindestens zwei spannende Fakten.',
                 'Ich habe einmal frei mit Stichwörtern geübt.',
