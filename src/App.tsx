@@ -161,6 +161,8 @@ export default function App() {
     pointsWeek: number;
     cumulativePoints: number;
     lastDate: string;
+    rewardAnchor?:number;
+    rewardVersion?:number;
   } | null>(() => {
     try {
       const saved = localStorage.getItem('jd_points_state');
@@ -553,6 +555,8 @@ export default function App() {
               pointsWeek: Math.max(prev?.pointsWeek || 0, remote.pointsState.pointsWeek || 0),
               cumulativePoints: Math.max(1092, prev?.cumulativePoints || 0, remote.pointsState.cumulativePoints || 0),
               lastDate: remote.pointsState.lastDate || todayKey,
+              rewardVersion: prev?.rewardVersion===2 || remote.pointsState.rewardVersion===2 ? 2 : undefined,
+              rewardAnchor: Math.max(prev?.rewardAnchor||0,remote.pointsState.rewardAnchor||0,1092),
             };
             try {
               localStorage.setItem('jd_points_state', JSON.stringify(merged));
