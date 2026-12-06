@@ -33,7 +33,7 @@ export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
 export function familyCode(){return localStorage.getItem('jd_cloud_family_code')||'';}
 export function setFamilyCode(code:string){localStorage.setItem('jd_cloud_family_code',code.trim());}
 export function generateFamilyCode(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');}
-const answerKeys=['jd_monkey_training_done_v1','jd_story_levels_done_v1','jd_monkey_training_drafts_v1','jd_story_levels_drafts_v1','jd_monkey_presentation_profile','jd_monkey_presentation_steps'];
+const answerKeys=['jd_igel_training_done_v1','jd_igel_training_drafts_v1','jd_igel_presentation_profile','jd_monkey_training_done_v1','jd_story_levels_done_v1','jd_monkey_training_drafts_v1','jd_story_levels_drafts_v1','jd_monkey_presentation_profile','jd_monkey_presentation_steps'];
 export function collectLearningAnswers(){const out:Record<string,any>={};for(const k of answerKeys){try{const v=JSON.parse(localStorage.getItem(k)||'null');if(v&&typeof v==='object'&&!Array.isArray(v))for(const [id,value] of Object.entries(v))out[k+'::'+id]=value;}catch{}}return out;}
 export function mergeLearningAnswers(values:Record<string,any>){for(const k of answerKeys){try{const old=JSON.parse(localStorage.getItem(k)||'{}');const next={...old};for(const [id,value] of Object.entries(values||{}))if(id.startsWith(k+'::'))next[id.slice(k.length+2)]=value;localStorage.setItem(k,JSON.stringify(next));}catch{}}}
 let syncTimeout: NodeJS.Timeout | null = null;
