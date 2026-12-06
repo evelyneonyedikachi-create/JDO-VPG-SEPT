@@ -67,6 +67,7 @@ import {
 } from './services/mathProgressService';
 import { sanitizeCurriculumWords } from './services/vocabularyLinguisticService';
 import { SchoolHub } from './components/SchoolHub';
+import { computeRewardPoints } from './services/rewardPointsService';
 
 type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne' | 'games';
 
@@ -151,7 +152,7 @@ export default function App() {
   });
 
   // Points tracking (per day, capped per week at 100 max, and cumulative for long-term reward ladder)
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const currentWeekId = curriculum.id || 'week_1';
 
   // Persisted points state baseline (survives refresh even before/between exercise syncs)
@@ -202,50 +203,19 @@ export default function App() {
     }
   });
 
-  // Dynamically derived score from persisted completed task records (NEVER resets after refresh!)
+  // A fixed migration cutoff separates the existing balance from new awards.
+  // Calendar days/weeks are Vienna-local, independent of the curriculum tab.
   const pointsState = useMemo(() => {
-    const curNorm = normalizeWeekId(currentWeekId);
-    const weekRecords = completedRecords.filter(
-      (r) => !r.weekId || normalizeWeekId(r.weekId) === curNorm
-    );
-    const calculatedPointsWeek = Math.min(100, weekRecords.reduce((sum, r) => sum + (r.pointsEarned ?? 4), 0));
-
-    const todayRecords = completedRecords.filter((r) => r.day === activeDay);
-    const calculatedPointsToday = todayRecords.reduce((sum, r) => sum + (r.pointsEarned ?? 4), 0);
-
-    // Parent-confirmed reconciliation: 988 points as of 6 December 2026.
-    // Earlier completion records remain intact but are already included in that balance.
-    const reconciliationAt = Date.parse('2026-12-06T16:00:00+01:00');
-    const fresh = new Map<string, CompletedExerciseRecord>();
-    for (const r of completedRecords) {
-      if (!r.completedAt || r.completedAt <= reconciliationAt) continue;
-      const key = (r.taskId || r.id) + ':' + r.day + ':' + normalizeWeekId(r.weekId);
-      if (!fresh.has(key)) fresh.set(key,r);
-    }
-    const cumulativePoints = Math.max(1092, 988 + Array.from(fresh.values()).reduce((sum,r)=>sum+Math.max(0,r.pointsEarned??4),0), persistedPointsState?.cumulativePoints || 0);
-    const pointsWeek = Math.min(100, calculatedPointsWeek);
-    const pointsToday = todayRecords.filter(r=>r.completedAt && new Date(r.completedAt).toISOString().slice(0,10)===todayKey).reduce((sum,r)=>sum+(r.pointsEarned??4),0);
-
-    const computed = {
-      pointsToday,
-      pointsWeek,
-      cumulativePoints,
-      lastDate: todayKey,
-    };
-
-    try {
-      localStorage.setItem('jd_points_state', JSON.stringify(computed));
-    } catch {}
-
-    return computed;
-  }, [completedRecords, currentWeekId, activeDay, todayKey, persistedPointsState]);
+    return computeRewardPoints(completedRecords, persistedPointsState, Date.now());
+  }, [completedRecords, persistedPointsState, todayKey]);
+  useEffect(()=>{try{localStorage.setItem('jd_points_state',JSON.stringify(pointsState));}catch{}},[pointsState]);
 
   const handleRecordCompletedExercise = (record: CompletedExerciseRecord) => {
     const canonicalRecord: CompletedExerciseRecord = {
       ...record,
       taskId: record.taskId || record.id,
       weekId: record.weekId || currentWeekId,
-      pointsEarned: record.pointsEarned ?? 4,
+      pointsEarned: record.isVoluntaryRepeat ? 0 : Math.max(0, Math.min(10, Number(record.pointsEarned ?? 4) || 0)),
       completedAt: record.completedAt || Date.now(),
     };
 
@@ -1089,7 +1059,7 @@ export default function App() {
               )}
 
               {/* VIEW: SCHULE & TIER-PRÄSENTATION (3. Klasse) */}
-              {currentView === 'schule' && <SchoolHub earnedWeeks={[0,1,2].filter(w=>completedRecords.some(r=>r.id==='school_monkey_week_'+w))} onWeeklyReward={w=>{if(!Number.isInteger(w)||w<0||w>2||completedRecords.some(r=>r.id==='school_monkey_week_'+w))return;handleRecordCompletedExercise({id:'school_monkey_week_'+w,taskId:'school_monkey_week_'+w,weekId:currentWeekId,day:'saturday',pointsEarned:10,completedAt:Date.now()});}} />}
+              {currentView === 'schule' && <SchoolHub earnedWeeks={[0,1,2].filter(w=>completedRecords.some(r=>r.id==='school_igel_week_'+w))} onWeeklyReward={w=>{if(!Number.isInteger(w)||w<0||w>2||completedRecords.some(r=>r.id==='school_igel_week_'+w))return;handleRecordCompletedExercise({id:'school_igel_week_'+w,taskId:'school_igel_week_'+w,weekId:currentWeekId,day:'saturday',pointsEarned:10,completedAt:Date.now()});}} />}
 
               {/* VIEW 2: MEINE LERNWÖRTER (Word Explorer, Lernwörter 1 & 2, Flashcards, Pronoun Sentence Tables) */}
               {currentView === 'woerter' && (
