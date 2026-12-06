@@ -127,7 +127,7 @@ export const CURATED_VOCABULARY_REGISTRY: Record<string, Partial<LinguisticProfi
     practiceSentences: [
       { pronoun: 'ich', text: 'Ich kaufe das Heft, weil es billig ist.' },
       { pronoun: 'du', text: 'Du findest diesen Stift erstaunlich billig.' },
-      { pronoun: 'er', text: 'Er bezahlt für das Buch einen billigen Preis.' },
+      { pronoun: 'er', text: 'Er kauft ein billiges Buch.' },
       { pronoun: 'wir', text: 'Wir freuen uns über den billigen Einkauf.' },
       { pronoun: 'ihr', text: 'Ihr findet die Schreibblöcke sehr billig.' },
       { pronoun: 'sie', text: 'Sie wählt die billige Packung Buntstifte.' },
@@ -142,7 +142,7 @@ export const CURATED_VOCABULARY_REGISTRY: Record<string, Partial<LinguisticProfi
     wordWithArticle: 'das Wetter',
     wortart: 'Nomen',
     artikel: 'das',
-    plural: 'das Wetter', // unzählbar im Deutschen
+    plural: undefined, // unzählbar im Deutschen
     emoji: '☀️',
     primaryExampleSentence: 'Heute ist das Wetter schön.',
     alternateExampleSentences: [
@@ -168,7 +168,7 @@ export const CURATED_VOCABULARY_REGISTRY: Record<string, Partial<LinguisticProfi
       { pronoun: 'du', text: 'Du gehst auch bei regnerischem Wetter spazieren.' },
       { pronoun: 'er', text: 'Er schaut aus dem Fenster und prüft das Wetter.' },
       { pronoun: 'wir', text: 'Wir genießen das warme Frühlingswetter.' },
-      { pronoun: 'ihr', text: 'Ihr zieht euch dem kühlen Wetter passend an.' },
+      { pronoun: 'ihr', text: 'Ihr zieht euch bei kühlem Wetter warm an.' },
       { pronoun: 'sie', text: 'Sie liest den Bericht über das kommende Wetter.' },
     ],
     validationStatus: 'approved',
@@ -349,7 +349,7 @@ export const CURATED_VOCABULARY_REGISTRY: Record<string, Partial<LinguisticProfi
     ],
     practiceSentences: [
       { pronoun: 'ich', text: 'Ich rette die kleine Biene aus dem Wasserglas.' },
-      { pronoun: 'du', text: 'Du rettest den Igel von der befahrenen Straße.' },
+      { pronoun: 'du', text: 'Du holst Hilfe für den Igel auf der Straße.' },
       { pronoun: 'er', text: 'Er rettet seinen Ball aus dem dornigen Gebüsch.' },
       { pronoun: 'wir', text: 'Wir retten alte Bücher vor dem Papiermüll.' },
       { pronoun: 'ihr', text: 'Ihr rettet das kleine Küken vor der Kälte.' },
@@ -380,7 +380,7 @@ export const CURATED_VOCABULARY_REGISTRY: Record<string, Partial<LinguisticProfi
     emoji: '🤞',
     primaryExampleSentence: 'Ich hoffe auf gutes Wetter.',
     alternateExampleSentences: ['Wir hoffen auf einen schönen Ausflug.', 'Er hofft auf eine gute Note.'],
-    distractors: ['hofen', 'hoffen', 'hoffenn'],
+    distractors: ['hofen', 'hoffenn', 'hofenn'],
     missingLetterPattern: 'h_ff_n',
     validationStatus: 'approved',
     validationIssues: [],
@@ -433,7 +433,7 @@ export const CURATED_VOCABULARY_REGISTRY: Record<string, Partial<LinguisticProfi
     emoji: '📋',
     primaryExampleSentence: 'Du sollst deine Hausaufgaben machen.',
     alternateExampleSentences: ['Wir sollen leise sein.', 'Er soll heute früher kommen.'],
-    distractors: ['solen', 'sollenn', 'sollen'],
+    distractors: ['solen', 'sollenn', 'solenn'],
     missingLetterPattern: 's_ll_n',
     validationStatus: 'approved',
     validationIssues: [],
@@ -471,7 +471,7 @@ export const CURATED_VOCABULARY_REGISTRY: Record<string, Partial<LinguisticProfi
     emoji: '😮',
     primaryExampleSentence: 'Das laute Geräusch erschreckt mich.',
     alternateExampleSentences: ['Ich erschrecke bei dem Donner.', 'Sie erschrickt plötzlich.'],
-    distractors: ['erschreken', 'erschreckenn', 'erschrecken'],
+    distractors: ['erschreken', 'erschreckenn', 'erschrekken'],
     missingLetterPattern: 'erschr_ck_n',
     validationStatus: 'approved',
     validationIssues: [],
@@ -628,7 +628,7 @@ export const KNOWN_GERMAN_ADJECTIVES = new Set([
  */
 const NOUN_GENDER_HINTS: Record<string, { artikel: Artikel; plural: string; emoji?: string }> = {
   Schiff: { artikel: 'das', plural: 'die Schiffe', emoji: '🚢' },
-  Wetter: { artikel: 'das', plural: 'das Wetter', emoji: '☀️' },
+  Wetter: { artikel: 'das', plural: undefined, emoji: '☀️' },
   Unfall: { artikel: 'der', plural: 'die Unfälle', emoji: '🚑' },
   Mitte: { artikel: 'die', plural: 'die Mitten', emoji: '🎯' },
   Zimmer: { artikel: 'das', plural: 'die Zimmer', emoji: '🛏️' },
