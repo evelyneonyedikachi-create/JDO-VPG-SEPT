@@ -45,7 +45,7 @@ import {
   fetchRemoteProgress,
   queueProgressSync,
   subscribeSyncStatus,
-  SyncState,
+  SyncState, familyCode, setFamilyCode, generateFamilyCode, mergeLearningAnswers,
 } from './services/progressSyncService';
 import { CompletedExerciseRecord } from './types/progress';
 import { getSceneImage } from './data/sceneIllustrations';
@@ -222,7 +222,7 @@ export default function App() {
       const key = (r.taskId || r.id) + ':' + r.day + ':' + normalizeWeekId(r.weekId);
       if (!fresh.has(key)) fresh.set(key,r);
     }
-    const cumulativePoints = Math.max(988 + Array.from(fresh.values()).reduce((sum,r)=>sum+Math.max(0,r.pointsEarned??4),0), persistedPointsState?.cumulativePoints || 0);
+    const cumulativePoints = Math.max(1092, 988 + Array.from(fresh.values()).reduce((sum,r)=>sum+Math.max(0,r.pointsEarned??4),0), persistedPointsState?.cumulativePoints || 0);
     const pointsWeek = Math.min(100, calculatedPointsWeek);
     const pointsToday = todayRecords.filter(r=>r.completedAt && new Date(r.completedAt).toISOString().slice(0,10)===todayKey).reduce((sum,r)=>sum+(r.pointsEarned??4),0);
 
@@ -533,6 +533,10 @@ export default function App() {
   const activeWeakWords = calculatedWeakWords.length > 0 ? calculatedWeakWords : ['schwimmen', 'Zimmer'];
 
   // Backend persistence & cross-device sync
+  const [cloudCode,setCloudCode]=useState(familyCode);
+  const [cloudOpen,setCloudOpen]=useState(false);
+  const [cloudInput,setCloudInput]=useState('');
+  const [syncReady,setSyncReady]=useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncState>('idle');
   const isInitialRemoteLoadDone = React.useRef(false);
 
@@ -541,6 +545,7 @@ export default function App() {
 
     fetchRemoteProgress('jedidiah').then((remote) => {
       if (remote) {
+        if(remote.learningAnswers)mergeLearningAnswers(remote.learningAnswers);
         if (remote.curriculum) {
           const cur = remote.curriculum;
           if (cur.scenes && Array.isArray(cur.scenes)) {
@@ -576,7 +581,7 @@ export default function App() {
             const merged = {
               pointsToday: Math.max(prev?.pointsToday || 0, remote.pointsState.pointsToday || 0),
               pointsWeek: Math.max(prev?.pointsWeek || 0, remote.pointsState.pointsWeek || 0),
-              cumulativePoints: Math.max(988, prev?.cumulativePoints || 0, remote.pointsState.cumulativePoints || 0),
+              cumulativePoints: Math.max(1092, prev?.cumulativePoints || 0, remote.pointsState.cumulativePoints || 0),
               lastDate: remote.pointsState.lastDate || todayKey,
             };
             try {
@@ -657,7 +662,7 @@ export default function App() {
           });
         }
       }
-      isInitialRemoteLoadDone.current = true;
+      isInitialRemoteLoadDone.current = true; setSyncReady(true);
     });
 
     return () => unsubscribe();
@@ -665,7 +670,7 @@ export default function App() {
 
   // Queue backend sync whenever progress state updates
   useEffect(() => {
-    if (!isInitialRemoteLoadDone.current) return;
+    if (!syncReady || !isInitialRemoteLoadDone.current) return;
     queueProgressSync(
       {
         curriculum,
@@ -683,6 +688,7 @@ export default function App() {
       'jedidiah'
     );
   }, [
+    syncReady,
     curriculum,
     starsCount,
     streakDays,
@@ -996,6 +1002,9 @@ export default function App() {
         </div>
       </header>
 
+      <div className="max-w-7xl mx-auto w-full px-4 py-2 print:hidden"><button onClick={()=>setCloudOpen(v=>!v)} className="rounded-xl border bg-white px-4 py-2 font-bold text-indigo-800">☁ Cloud-Synchronisierung {cloudCode?'· '+syncStatus:'einrichten'}</button>
+      {cloudOpen&&<div className="bg-white border rounded-2xl p-4 mt-2 space-y-3"><p className="font-bold">Privater Familien-Zugang. Auf dem Haupt-Laptop einen Code erstellen, auf dem zweiten denselben Code eingeben. Nicht öffentlich teilen.</p>
+      {cloudCode?<><p>Familien-Code (geheim): <input readOnly value={cloudCode} className="border rounded p-2 w-full" /></p><button className="border rounded p-2" onClick={()=>navigator.clipboard.writeText(cloudCode)}>Code kopieren</button><button className="border rounded p-2 ml-2" onClick={()=>location.reload()}>Jetzt synchronisieren</button></>:<><button className="bg-indigo-600 text-white rounded p-3 font-bold" onClick={()=>{const code=generateFamilyCode();setFamilyCode(code);location.reload()}}>Familien-Code erstellen</button><div><input value={cloudInput} onChange={e=>setCloudInput(e.target.value)} placeholder="Familien-Code vom Haupt-Laptop" className="border rounded p-3 w-full"/><button disabled={!/^[a-zA-Z0-9_-]{32,128}$/.test(cloudInput.trim())} onClick={()=>{setFamilyCode(cloudInput);location.reload()}} className="bg-emerald-700 text-white rounded p-3 mt-2 disabled:opacity-40">Verbinden</button></div></>}</div>}</div>
       {/* Main Dynamic Workspace */}
       <main className="flex-1 flex flex-col items-center justify-start p-3 sm:p-6 w-full">
         {/* VIEW 1: HEUTE (Today's Mission) */}
