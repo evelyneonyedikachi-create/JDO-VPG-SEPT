@@ -25,10 +25,17 @@ export interface PersistedUserProgress {
   storyData?: Record<string, string>;
   mathProgress?: any;
   lastSavedAt?: number;
+  learningAnswers?: Record<string,any>;
 }
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
 
+export function familyCode(){return localStorage.getItem('jd_cloud_family_code')||'';}
+export function setFamilyCode(code:string){localStorage.setItem('jd_cloud_family_code',code.trim());}
+export function generateFamilyCode(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');}
+const answerKeys=['jd_monkey_training_done_v1','jd_story_levels_done_v1','jd_monkey_training_drafts_v1','jd_story_levels_drafts_v1','jd_monkey_presentation_profile','jd_monkey_presentation_steps'];
+export function collectLearningAnswers(){const out:Record<string,any>={};for(const k of answerKeys){try{const v=JSON.parse(localStorage.getItem(k)||'null');if(v&&typeof v==='object'&&!Array.isArray(v))for(const [id,value] of Object.entries(v))out[k+'::'+id]=value;}catch{}}return out;}
+export function mergeLearningAnswers(values:Record<string,any>){for(const k of answerKeys){try{const old=JSON.parse(localStorage.getItem(k)||'{}');const next={...old};for(const [id,value] of Object.entries(values||{}))if(id.startsWith(k+'::'))next[id.slice(k.length+2)]=value;localStorage.setItem(k,JSON.stringify(next));}catch{}}}
 let syncTimeout: NodeJS.Timeout | null = null;
 let lastSyncState: SyncState = 'idle';
 const listeners: Array<(state: SyncState) => void> = [];
@@ -58,7 +65,7 @@ function updateSyncStatus(newState: SyncState) {
  * Returns null if backend has no data or is unreachable.
  */
 export async function fetchRemoteProgress(userId: string = 'jedidiah'): Promise<PersistedUserProgress | null> {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !familyCode()) {updateSyncStatus('offline');return null;}
   try {
     updateSyncStatus('syncing');
     const controller = new AbortController();
@@ -66,6 +73,7 @@ export async function fetchRemoteProgress(userId: string = 'jedidiah'): Promise<
 
     const res = await fetch(`/api/progress/${encodeURIComponent(userId)}`, {
       signal: controller.signal,
+      headers:{Authorization:'Bearer '+familyCode()},
     });
     clearTimeout(timeoutId);
 
@@ -88,7 +96,7 @@ export async function fetchRemoteProgress(userId: string = 'jedidiah'): Promise<
  * Debounced backend save: writes to backend API without blocking the UI.
  */
 export function queueProgressSync(payload: PersistedUserProgress, userId: string = 'jedidiah') {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !familyCode()) {updateSyncStatus('offline');return;}
   if (syncTimeout) {
     clearTimeout(syncTimeout);
   }
@@ -99,11 +107,13 @@ export function queueProgressSync(payload: PersistedUserProgress, userId: string
     try {
       const res = await fetch(`/api/progress/${encodeURIComponent(userId)}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+familyCode() },
+        body: JSON.stringify({...payload,learningAnswers:collectLearningAnswers()}),
       });
 
       if (res.ok) {
+        const j=await res.json(); if(!j.success)throw Error('Save failed');
+        if(j.data?.learningAnswers)mergeLearningAnswers(j.data.learningAnswers);
         updateSyncStatus('synced');
       } else {
         updateSyncStatus('offline');
