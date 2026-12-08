@@ -729,253 +729,28 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col justify-between font-sans selection:bg-indigo-500 selection:text-white">
-      {/* Top Header */}
-      <header className="w-full bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 shadow-xs print:hidden">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
-          {/* Logo & Platform Name */}
-          {/* Brand Logo / Home */}
-          <div
-            onClick={() => {
-              playChime('click');
-              setCurrentView('heute');
-            }}
-            className="flex items-center gap-3 cursor-pointer group shrink-0"
-          >
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-700 to-indigo-600 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-              <Compass className="w-7 h-7 text-white" strokeWidth={2.2} />
-            </div>
-            <div>
-              <h1 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
-                <span>LernPilot</span>
-                <span className="text-xs uppercase font-black tracking-wider px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 hidden sm:inline">
-                  Deutsch 3. Klasse
-                </span>
-              </h1>
-            </div>
-          </div>
-
-          {/* Child Primary Navigation Tabs */}
-          <nav className="hidden md:flex items-center gap-1.5 lg:gap-2">
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('heute');
-              }}
-              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
-                currentView === 'heute'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              🏠 Heute
-            </button>
-
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('woerter');
-              }}
-              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
-                currentView === 'woerter'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              📚 Lernwörter
-            </button>
-
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('mathe');
-              }}
-              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
-                currentView === 'mathe'
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              ➕ Mathe
-            </button>
-
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('schule');
-              }}
-              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
-                currentView === 'schule'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              🐒 Schule
-            </button>
-
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('ueben');
-              }}
-              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
-                currentView === 'ueben'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              ✏️ Tages-Übungen
-            </button>
-
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('bildgeschichte');
-              }}
-              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
-                currentView === 'bildgeschichte'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              📖 Bild-Geschichte
-            </button>
-
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('sterne');
-              }}
-              className={`px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-2xl text-sm sm:text-base font-black transition-all ${
-                currentView === 'sterne'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              ⭐ Belohnungen
-            </button>
+      <header className="sticky top-0 z-40 bg-white border-b border-slate-200 print:hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <button onClick={()=>setCurrentView('heute')} className="flex items-center gap-2.5 shrink-0" aria-label="LernPilot Startseite">
+            <span className="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center"><Compass size={25}/></span>
+            <span className="text-xl font-black tracking-tight">LernPilot</span>
+          </button>
+          <nav aria-label="Hauptnavigation" className="hidden lg:flex items-center gap-1">
+            {([{id:'heute',label:'Lernplan'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathematik'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Fortschritt'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-teal-50 text-teal-800':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>})}
           </nav>
-
-          {/* Right Controls: Unified Points & Stars Counter, Print & Parent Backend */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Unified Points & Stars Counter */}
-            <button
-              onClick={() => {
-                playChime('click');
-                setCurrentView('sterne');
-              }}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border-2 border-amber-200 shadow-2xs text-sm sm:text-base font-black text-amber-950 transition-all active:scale-95"
-              title="Punkte & Sterne ansehen"
-            >
-              <Trophy className="w-5 h-5 text-amber-600" />
-              <span>{pointsState.pointsToday} Pkt</span>
-              <span className="text-amber-300">|</span>
-              <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
-              <span>{starsCount} ⭐</span>
-            </button>
-
-            {/* Print Worksheet Shortcut */}
-            <button
-              onClick={() => openPrintForDay(activeDay)}
-              className="px-3.5 py-2 rounded-2xl bg-slate-50 hover:bg-slate-100 active:scale-95 text-sm sm:text-base font-bold text-slate-800 border-2 border-slate-200 shadow-2xs flex items-center gap-2 transition-all"
-              title="Arbeitsblatt drucken"
-            >
-              <Printer className="w-4 h-4 text-indigo-600" />
-              <span className="hidden sm:inline">Drucken</span>
-            </button>
-
-            {/* Cloud Sync Status */}
-            <div
-              className={`hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-2xl border text-xs font-bold transition-all ${
-                syncStatus === 'syncing'
-                  ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
-                  : syncStatus === 'offline'
-                  ? 'bg-slate-100 border-slate-200 text-slate-500'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              }`}
-              title={
-                syncStatus === 'syncing'
-                  ? 'Synchronisiere mit der Datenbank...'
-                  : syncStatus === 'offline'
-                  ? 'Offline-Modus: Daten sicher im Browser gespeichert'
-                  : 'Fortschritt sicher mit Datenbank & allen Geräten synchronisiert'
-              }
-            >
-              <Cloud className="w-4 h-4 shrink-0" />
-              <span>
-                {syncStatus === 'syncing'
-                  ? 'Sichert...'
-                  : syncStatus === 'offline'
-                  ? 'Lokal'
-                  : 'Gesichert'}
-              </span>
-              {syncStatus === 'synced' && <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-            </div>
-
-            {/* Parent Area (PIN 1234) */}
-            <button
-              id="btn-parent-dashboard"
-              onClick={() => {
-                playChime('click');
-                setShowParentBackend(true);
-              }}
-              className="p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-600 hover:text-slate-900 border-2 border-slate-200 shadow-2xs transition-all"
-              title="Eltern-Bereich (PIN 1234)"
-            >
-              <Settings className="w-5 h-5" />
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={()=>setCloudOpen(v=>!v)} className={'flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold '+(syncStatus==='synced'?'bg-emerald-50 text-emerald-800 border-emerald-200':'bg-slate-50 text-slate-600 border-slate-200')} title="Geräte und Synchronisierung"><Cloud size={16}/><span className="hidden sm:inline">{syncStatus==='synced'?'Gesichert':syncStatus==='syncing'?'Sichert …':'Lokal'}</span></button>
+            <button onClick={()=>openPrintForDay(activeDay)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" title="Arbeitsblatt drucken" aria-label="Arbeitsblatt drucken"><Printer size={19}/></button>
+            <button id="btn-parent-dashboard" onClick={()=>setShowParentBackend(true)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Elternbereich" title="Elternbereich"><Settings size={20}/></button>
           </div>
         </div>
-
-        {/* Mobile secondary tab strip */}
-        <div className="flex md:hidden overflow-x-auto px-4 py-2 border-t border-slate-100 gap-1.5 text-xs font-bold bg-slate-50">
-          <button
-            onClick={() => setCurrentView('heute')}
-            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'heute' ? 'bg-indigo-600 text-white' : 'text-slate-700'}`}
-          >
-            🏠 Heute
-          </button>
-          <button
-            onClick={() => setCurrentView('woerter')}
-            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'woerter' ? 'bg-indigo-600 text-white' : 'text-slate-700'}`}
-          >
-            📚 Wörter
-          </button>
-          <button
-            onClick={() => setCurrentView('mathe')}
-            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'mathe' ? 'bg-purple-600 text-white' : 'text-slate-700'}`}
-          >
-            ➕ Mathe
-          </button>
-          <button
-            onClick={() => setCurrentView('schule')}
-            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'schule' ? 'bg-emerald-600 text-white' : 'text-slate-700'}`}
-          >
-            🐒 Schule
-          </button>
-          <button
-            onClick={() => setCurrentView('ueben')}
-            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'ueben' ? 'bg-indigo-600 text-white' : 'text-slate-700'}`}
-          >
-            ✏️ Üben
-          </button>
-          <button
-            onClick={() => setCurrentView('bildgeschichte')}
-            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'bildgeschichte' ? 'bg-indigo-600 text-white' : 'text-slate-700'}`}
-          >
-            📖 Bildgeschichte
-          </button>
-          <button
-            onClick={() => setCurrentView('sterne')}
-            className={`px-3 py-1 rounded-lg shrink-0 ${currentView === 'sterne' ? 'bg-indigo-600 text-white' : 'text-slate-700'}`}
-          >
-            ⭐ Sterne
-          </button>
-        </div>
+        <nav aria-label="Mobile Hauptnavigation" className="lg:hidden flex overflow-x-auto gap-1 px-3 pb-2">
+          {([{id:'heute',label:'Lernplan'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathematik'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Fortschritt'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-teal-50 text-teal-800':'text-slate-600')}>{item.label}</button>})}
+        </nav>
+        {['ueben','woerter','bildgeschichte'].includes(currentView)&&<nav aria-label="Deutsch Lernbereiche" className="border-t border-slate-100"><div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-2 overflow-x-auto">{([{id:'ueben',label:'Tagestraining'},{id:'woerter',label:'Wortschatz'},{id:'bildgeschichte',label:'Schreibwerkstatt'}] as {id:MainView,label:string}[]).map(item=><button key={item.id} onClick={()=>setCurrentView(item.id)} aria-current={currentView===item.id?'page':undefined} className={'whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 '+(currentView===item.id?'border-teal-600 text-teal-800':'border-transparent text-slate-600')}>{item.label}</button>)}</div></nav>}
       </header>
-
-      <div className="max-w-7xl mx-auto w-full px-4 py-2 print:hidden"><button onClick={()=>setCloudOpen(v=>!v)} className="rounded-xl border bg-white px-4 py-2 font-bold text-indigo-800">☁ Cloud-Synchronisierung {cloudCode?'· '+syncStatus:'einrichten'}</button>
-      {cloudOpen&&<div className="bg-white border rounded-2xl p-4 mt-2 space-y-3"><p className="font-bold">Privater Familien-Zugang. Auf dem Haupt-Laptop einen Code erstellen, auf dem zweiten denselben Code eingeben. Nicht öffentlich teilen.</p>
-      {cloudCode?<><p>Familien-Code (geheim): <input readOnly value={cloudCode} className="border rounded p-2 w-full" /></p><button className="border rounded p-2" onClick={()=>navigator.clipboard.writeText(cloudCode)}>Code kopieren</button><button className="border rounded p-2 ml-2" onClick={()=>location.reload()}>Jetzt synchronisieren</button></>:<><button className="bg-indigo-600 text-white rounded p-3 font-bold" onClick={()=>{const code=generateFamilyCode();setFamilyCode(code);location.reload()}}>Familien-Code erstellen</button><div><input value={cloudInput} onChange={e=>setCloudInput(e.target.value)} placeholder="Familien-Code vom Haupt-Laptop" className="border rounded p-3 w-full"/><button disabled={!/^[a-zA-Z0-9_-]{32,128}$/.test(cloudInput.trim())} onClick={()=>{setFamilyCode(cloudInput);location.reload()}} className="bg-emerald-700 text-white rounded p-3 mt-2 disabled:opacity-40">Verbinden</button></div></>}</div>}</div>
+      {cloudOpen&&<div className="max-w-5xl mx-auto w-full px-4 pt-3 print:hidden"><section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">Geräte verbinden</h2><button onClick={()=>setCloudOpen(false)} className="text-sm text-slate-600">Schließen</button></div><p className="text-sm text-slate-600">Verwende denselben privaten Familien-Code auf beiden Geräten. Teile ihn nicht öffentlich.</p>
+      {cloudCode?<><label className="block text-sm font-semibold">Familien-Code<input type="password" readOnly value={cloudCode} className="block border rounded-lg p-2 w-full mt-1" /></label><div className="flex flex-wrap gap-2"><button className="border rounded-lg px-3 py-2 text-sm" onClick={()=>navigator.clipboard.writeText(cloudCode)}>Code kopieren</button><button className="bg-teal-700 text-white rounded-lg px-3 py-2 text-sm" onClick={()=>location.reload()}>Jetzt synchronisieren</button></div></>:<><button className="bg-teal-700 text-white rounded-lg p-3 font-semibold" onClick={()=>{const code=generateFamilyCode();setFamilyCode(code);location.reload()}}>Familien-Code erstellen</button><div><input type="password" value={cloudInput} onChange={e=>setCloudInput(e.target.value)} placeholder="Familien-Code vom Hauptgerät" className="border rounded-lg p-3 w-full"/><button disabled={!/^[a-zA-Z0-9_-]{32,128}$/.test(cloudInput.trim())} onClick={()=>{setFamilyCode(cloudInput);location.reload()}} className="bg-teal-700 text-white rounded-lg p-3 mt-2 disabled:opacity-40">Verbinden</button></div></>}</section></div>}
       {/* Main Dynamic Workspace */}
       <main className="flex-1 flex flex-col items-center justify-start p-3 sm:p-6 w-full">
         {/* VIEW 1: HEUTE (Today's Mission) */}
