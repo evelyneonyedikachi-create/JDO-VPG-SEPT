@@ -25,11 +25,9 @@ import { SterneRewardsScreen } from './components/SterneRewardsScreen';
 import { ParentLernwoerterBackend } from './components/ParentLernwoerterBackend';
 import { PrintWorksheetModal } from './components/PrintWorksheetModal';
 import { MiniExamModal } from './components/MiniExamModal';
-import { VoiceGamesHub } from './components/VoiceGames/VoiceGamesHub';
-import { PLAYMATES } from './data/characters';
 import { playChime } from './utils/soundEffects';
 import {
-  Sparkles,
+  Compass,
   BookOpen,
   Calendar,
   Trophy,
@@ -37,7 +35,6 @@ import {
   Settings,
   Printer,
   Flame,
-  Gamepad2,
   Cloud,
   Check,
 } from 'lucide-react';
@@ -69,7 +66,7 @@ import { sanitizeCurriculumWords } from './services/vocabularyLinguisticService'
 import { SchoolHub } from './components/SchoolHub';
 import { computeRewardPoints } from './services/rewardPointsService';
 
-type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne' | 'games';
+type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne';
 
 function getTodayDayOfWeek(): DayOfWeek {
   const day = new Date().getDay(); // 0 is Sunday, 1 is Monday ...
@@ -744,12 +741,12 @@ export default function App() {
             }}
             className="flex items-center gap-3 cursor-pointer group shrink-0"
           >
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-amber-400 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-              <Sparkles className="w-6 h-6 text-amber-200 fill-amber-300" />
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-700 to-indigo-600 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
+              <Compass className="w-7 h-7 text-white" strokeWidth={2.2} />
             </div>
             <div>
               <h1 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
-                <span>JD LernPlayground</span>
+                <span>LernPilot</span>
                 <span className="text-xs uppercase font-black tracking-wider px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 hidden sm:inline">
                   Deutsch 3. Klasse
                 </span>
@@ -1132,29 +1129,11 @@ export default function App() {
           />
         )}
 
-        {/* VIEW 6: BONUS GAMES HUB */}
-        {currentView === 'games' && (
-          <div className="w-full max-w-5xl mx-auto space-y-6">
-            <div className="bg-white rounded-3xl p-6 shadow-md border border-slate-200">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">🎮 Bonus-Spiele</h2>
-              <p className="text-slate-600 text-sm font-medium mb-6">
-                Belohne dich nach deinen Lernwörtern mit lustigen interaktiven Spielen!
-              </p>
-              <VoiceGamesHub
-                language="de"
-                playmate={PLAYMATES[1]} // Ben
-                voiceEngineRef={{ current: null }}
-                onBack={() => setCurrentView('heute')}
-                onRewardStars={(count, reason) => handleRewardStars(count, reason)}
-              />
-            </div>
-          </div>
-        )}
       </main>
 
       {/* FOOTER */}
       <footer className="w-full bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500 font-bold print:hidden">
-        JD LernPlayground • Spielerisches Lernen mit Mia, Ben, Leo und Sophie ⭐
+        LernPilot · Schritt für Schritt zum Lernerfolg
       </footer>
 
       {/* MODAL 1: PARENT BACKEND (PIN 1234) */}
