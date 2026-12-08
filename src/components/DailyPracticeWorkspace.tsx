@@ -1611,32 +1611,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
           /* ACTIVE EXERCISE CARD */
           currentEx && (
             <div className="space-y-3">
-              {/* QA TASK MAPPING TRACKER BAR (Temporary debug requested by user during verification) */}
-              <div className="bg-slate-900 text-slate-100 px-4 py-2.5 rounded-2xl text-xs font-mono flex flex-wrap items-center justify-between gap-2 shadow-inner border border-slate-700">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-300 font-bold uppercase tracking-wider text-[10px]">
-                    QA Mapping Monitor
-                  </span>
-                  <span>Tag: <strong className="text-amber-300">{currentDay}</strong></span>
-                  <span>•</span>
-                  <span>Clicked: <strong className={lastClickedTaskId && lastClickedTaskId === currentEx.id ? 'text-emerald-400' : 'text-amber-300'}>{lastClickedTaskId || '(standard session)'}</strong></span>
-                  <span>•</span>
-                  <span>Opened: <strong className="text-emerald-400">{currentEx.id}</strong></span>
-                  <span>•</span>
-                  <span>Completed: <strong className={lastCompletedTaskId === currentEx.id ? 'text-emerald-400' : 'text-slate-400'}>{lastCompletedTaskId || 'offen'}</strong></span>
-                </div>
-                <div className="flex items-center gap-2 text-[11px] text-slate-300">
-                  <span>Typ: <strong>{currentEx.type}</strong></span>
-                  <span>•</span>
-                  <span>Lernwort: <strong>{currentEx.word?.cleanWord || '-'}</strong></span>
-                  {lastClickedTaskId && (
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${lastClickedTaskId === currentEx.id ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}`}>
-                      {lastClickedTaskId === currentEx.id ? '✓ Clicked = Opened' : '✗ Mismatch!'}
-                    </span>
-                  )}
-                </div>
-              </div>
-
+              {/* QA diagnostics retained in Git history; not rendered for learners. */}
               <div className={`rounded-3xl p-5 sm:p-8 md:p-10 shadow-lg border-2 space-y-6 transition-all ${
                 isExerciseAlreadyCompleted(currentEx.id)
                   ? 'bg-emerald-50/40 border-emerald-300'
@@ -1817,7 +1792,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
                   {/* PROMINENT IMAGE / VISUAL PRESENTATION */}
                   {currentEx.word && (
                     <div className="flex items-center justify-center p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-50 to-indigo-50/50 border border-slate-200">
-                      <div className="text-center space-y-2">
+                      <div className="w-full max-w-[480px] text-center space-y-2">
                         <LernwortVisual word={currentEx.word} />
                         {/* Recall tasks hide word context until answered */}
                         {!isRecallTask && (
