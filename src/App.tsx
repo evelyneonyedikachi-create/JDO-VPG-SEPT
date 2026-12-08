@@ -27,7 +27,11 @@ import { PrintWorksheetModal } from './components/PrintWorksheetModal';
 import { MiniExamModal } from './components/MiniExamModal';
 import { playChime } from './utils/soundEffects';
 import {
-  Compass,
+  Rocket,
+  UserRound,
+  Calculator,
+  GraduationCap,
+  House,
   BookOpen,
   Calendar,
   Trophy,
@@ -732,22 +736,22 @@ export default function App() {
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <button onClick={()=>setCurrentView('heute')} className="flex items-center gap-2.5 shrink-0" aria-label="LernPilot Startseite">
-            <span className="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center"><Compass size={25}/></span>
+            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow-sm"><Rocket size={25}/></span>
             <span className="text-xl font-black tracking-tight">LernPilot</span>
           </button>
           <nav aria-label="Hauptnavigation" className="hidden lg:flex items-center gap-1">
-            {([{id:'heute',label:'Lernplan'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathematik'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Fortschritt'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-teal-50 text-teal-800':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>})}
+            {([{id:'heute',label:'Start'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathe'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Belohnungen'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-violet-600 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>})}
           </nav>
           <div className="flex items-center gap-2 shrink-0">
             <button onClick={()=>setCloudOpen(v=>!v)} className={'flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold '+(syncStatus==='synced'?'bg-emerald-50 text-emerald-800 border-emerald-200':'bg-slate-50 text-slate-600 border-slate-200')} title="Geräte und Synchronisierung"><Cloud size={16}/><span className="hidden sm:inline">{syncStatus==='synced'?'Gesichert':syncStatus==='syncing'?'Sichert …':'Lokal'}</span></button>
             <button onClick={()=>openPrintForDay(activeDay)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" title="Arbeitsblatt drucken" aria-label="Arbeitsblatt drucken"><Printer size={19}/></button>
-            <button id="btn-parent-dashboard" onClick={()=>setShowParentBackend(true)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Elternbereich" title="Elternbereich"><Settings size={20}/></button>
+            <button id="btn-parent-dashboard" onClick={()=>setShowParentBackend(true)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Elternbereich" title="Elternbereich"><UserRound size={20}/><span className="sr-only">Profil</span></button>
           </div>
         </div>
         <nav aria-label="Mobile Hauptnavigation" className="lg:hidden flex overflow-x-auto gap-1 px-3 pb-2">
-          {([{id:'heute',label:'Lernplan'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathematik'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Fortschritt'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-teal-50 text-teal-800':'text-slate-600')}>{item.label}</button>})}
+          {([{id:'heute',label:'Start'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathe'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Belohnungen'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-violet-600 text-white':'text-slate-600')}>{item.label}</button>})}
         </nav>
-        {['ueben','woerter','bildgeschichte'].includes(currentView)&&<nav aria-label="Deutsch Lernbereiche" className="border-t border-slate-100"><div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-2 overflow-x-auto">{([{id:'ueben',label:'Tagestraining'},{id:'woerter',label:'Wortschatz'},{id:'bildgeschichte',label:'Schreibwerkstatt'}] as {id:MainView,label:string}[]).map(item=><button key={item.id} onClick={()=>setCurrentView(item.id)} aria-current={currentView===item.id?'page':undefined} className={'whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 '+(currentView===item.id?'border-teal-600 text-teal-800':'border-transparent text-slate-600')}>{item.label}</button>)}</div></nav>}
+        {['ueben','woerter','bildgeschichte'].includes(currentView)&&<nav aria-label="Deutsch Lernbereiche" className="border-t border-slate-100"><div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-2 overflow-x-auto">{([{id:'ueben',label:'Tagestraining'},{id:'woerter',label:'Wortschatz'},{id:'bildgeschichte',label:'Schreibwerkstatt'}] as {id:MainView,label:string}[]).map(item=><button key={item.id} onClick={()=>setCurrentView(item.id)} aria-current={currentView===item.id?'page':undefined} className={'whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 '+(currentView===item.id?'border-violet-600 text-violet-800':'border-transparent text-slate-600')}>{item.label}</button>)}</div></nav>}
       </header>
       {cloudOpen&&<div className="max-w-5xl mx-auto w-full px-4 pt-3 print:hidden"><section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">Geräte verbinden</h2><button onClick={()=>setCloudOpen(false)} className="text-sm text-slate-600">Schließen</button></div><p className="text-sm text-slate-600">Verwende denselben privaten Familien-Code auf beiden Geräten. Teile ihn nicht öffentlich.</p>
       {cloudCode?<><label className="block text-sm font-semibold">Familien-Code<input type="password" readOnly value={cloudCode} className="block border rounded-lg p-2 w-full mt-1" /></label><div className="flex flex-wrap gap-2"><button className="border rounded-lg px-3 py-2 text-sm" onClick={()=>navigator.clipboard.writeText(cloudCode)}>Code kopieren</button><button className="bg-teal-700 text-white rounded-lg px-3 py-2 text-sm" onClick={()=>location.reload()}>Jetzt synchronisieren</button></div></>:<><button className="bg-teal-700 text-white rounded-lg p-3 font-semibold" onClick={()=>{const code=generateFamilyCode();setFamilyCode(code);location.reload()}}>Familien-Code erstellen</button><div><input type="password" value={cloudInput} onChange={e=>setCloudInput(e.target.value)} placeholder="Familien-Code vom Hauptgerät" className="border rounded-lg p-3 w-full"/><button disabled={!/^[a-zA-Z0-9_-]{32,128}$/.test(cloudInput.trim())} onClick={()=>{setFamilyCode(cloudInput);location.reload()}} className="bg-teal-700 text-white rounded-lg p-3 mt-2 disabled:opacity-40">Verbinden</button></div></>}</section></div>}
@@ -784,6 +788,7 @@ export default function App() {
               {currentView === 'heute' && (
                 <HeuteScreen
                   currentDay={activeDay}
+                  learnerName={cloudCode ? (localStorage.getItem('lp_learner_display_name') || 'Jedidiah') : 'Lernprofi'}
                   words={curriculum.words}
                   starsCount={starsCount}
                   streakDays={streakDays}
