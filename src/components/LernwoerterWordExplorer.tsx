@@ -14,7 +14,7 @@ export const LernwoerterWordExplorer: React.FC<LernwoerterWordExplorerProps> = (
   words,
   onOpenWorksheet,
 }) => {
-  const [activeGroup, setActiveGroup] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [activeGroup, setActiveGroup] = useState<number>(1);
   const [expandedWordId, setExpandedWordId] = useState<string | null>(null);
   const [flashcardMode, setFlashcardMode] = useState<boolean>(false);
   const [flashcardIndex, setFlashcardIndex] = useState<number>(0);
@@ -77,9 +77,9 @@ export const LernwoerterWordExplorer: React.FC<LernwoerterWordExplorerProps> = (
           </div>
         </div>
 
-        {/* Lernwörter groups 1–5 */}
+        {/* Lernwörter groups from current curriculum */}
         <div className="flex flex-wrap items-center gap-2 mt-6">
-          {([1, 2, 3, 4, 5] as const).map((groupNo) => {
+          {Array.from(new Set(words.map(w => w.group))).filter(g => Number.isInteger(g) && g > 0).sort((a,b) => a-b).map((groupNo) => {
             const count = words.filter((w) => w.group === groupNo).length;
             return (
               <button
