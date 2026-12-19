@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import {flushSync} from 'react-dom';
 import {
   DayOfWeek,
   DifficultyLevel,
@@ -43,10 +44,8 @@ import {
   Check,
 } from 'lucide-react';
 import {
-  fetchRemoteProgress,
-  queueProgressSync,
-  subscribeSyncStatus,
-  SyncState, familyCode, setFamilyCode, generateFamilyCode, mergeLearningAnswers,
+  createProgressSynchronizer, existingLocalFields, syncLabels,
+  SyncState, familyCode, mergeLearningAnswers, collectLearningAnswers, PersistedUserProgress,
 } from './services/progressSyncService';
 import { CompletedExerciseRecord } from './types/progress';
 import { getSceneImage } from './data/sceneIllustrations';
@@ -60,7 +59,6 @@ import { CompletedMathRecord, MathExercise, MathProgressState } from './types/ma
 import {
   loadMathProgressFromStorage,
   saveMathProgressToStorage,
-  loadStoredQuestionSignatures,
   calculateDailyMathSummary,
   recordCompletedMathTask,
   MATH_COMPLETED_TASK_IDS_KEY,
@@ -69,6 +67,7 @@ import {
 import { sanitizeCurriculumWords } from './services/vocabularyLinguisticService';
 import { SchoolHub } from './components/SchoolHub';
 import { computeRewardPoints } from './services/rewardPointsService';
+import {mergeCompletedRecords} from './services/progressReconcile';
 
 type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne';
 
@@ -93,6 +92,7 @@ function getTodayDayOfWeek(): DayOfWeek {
 }
 
 export default function App() {
+  const [legacySyncFields] = useState(existingLocalFields);
   const [currentView, setCurrentView] = useState<MainView>('heute');
   const [activeDay, setActiveDay] = useState<DayOfWeek>(() => getTodayDayOfWeek());
 
@@ -505,177 +505,55 @@ export default function App() {
   const calculatedWeakWords = Object.keys(mistakeCounts);
   const activeWeakWords = calculatedWeakWords.length > 0 ? calculatedWeakWords : ['schwimmen', 'Zimmer'];
 
-  // Backend persistence & cross-device sync
+  // Backend persistence & cross-device sync. Only a verified family with a
+  // common revision can receive writes; divergent legacy devices are held for review.
   const [cloudCode,setCloudCode]=useState(familyCode);
   const [cloudOpen,setCloudOpen]=useState(false);
   const [cloudInput,setCloudInput]=useState('');
-  const [syncReady,setSyncReady]=useState(false);
-  const [syncStatus, setSyncStatus] = useState<SyncState>('idle');
-  const isInitialRemoteLoadDone = React.useRef(false);
-
-  useEffect(() => {
-    const unsubscribe = subscribeSyncStatus(setSyncStatus);
-
-    fetchRemoteProgress('jedidiah').then((remote) => {
-      if (remote) {
-        if(remote.learningAnswers)mergeLearningAnswers(remote.learningAnswers);
-        if (remote.curriculum) {
-          const cur = remote.curriculum;
-          if (cur.scenes && Array.isArray(cur.scenes)) {
-            cur.scenes = cur.scenes.map((s: any) => ({
-              ...s,
-              imageSrc: getSceneImage(s.id),
-            }));
-          }
-          if (cur.words && Array.isArray(cur.words)) {
-            cur.words = sanitizeCurriculumWords(cur.words);
-          }
-          // Ensure missing defaults (including new Lernwörter 3) are merged in
-          const existingWords = new Set(
-            (cur.words || []).map((w: any) => (w.cleanWord || w.word || '').toLowerCase())
-          );
-          const missingDefaults = DEFAULT_WEEK_1_WORDS.filter(
-            (dw) => !existingWords.has(dw.cleanWord.toLowerCase()) && !existingWords.has(dw.word.toLowerCase())
-          );
-          if (missingDefaults.length > 0) {
-            cur.words = [...(cur.words || []), ...missingDefaults];
-          }
-          setCurriculum(cur);
-        }
-        if (typeof remote.starsCount === 'number') setStarsCount(remote.starsCount);
-        if (typeof remote.streakDays === 'number') setStreakDays(remote.streakDays);
-        if (Array.isArray(remote.skippedExercises)) setSkippedExercises(remote.skippedExercises);
-        if (remote.pausedSession !== undefined) setPausedSession(remote.pausedSession);
-        if (Array.isArray(remote.miniExamHistory)) setMiniExamHistory(remote.miniExamHistory);
-        if (Array.isArray(remote.mistakes)) setMistakes(remote.mistakes);
-        if (Array.isArray(remote.claimedRewards)) setClaimedRewards(remote.claimedRewards);
-        if (remote.pointsState && typeof remote.pointsState === 'object') {
-          setPersistedPointsState((prev) => {
-            const merged = {
-              pointsToday: Math.max(prev?.pointsToday || 0, remote.pointsState.pointsToday || 0),
-              pointsWeek: Math.max(prev?.pointsWeek || 0, remote.pointsState.pointsWeek || 0),
-              cumulativePoints: Math.max(1092, prev?.cumulativePoints || 0, remote.pointsState.cumulativePoints || 0),
-              lastDate: remote.pointsState.lastDate || todayKey,
-              rewardVersion: prev?.rewardVersion===2 || remote.pointsState.rewardVersion===2 ? 2 : undefined,
-              rewardAnchor: Math.max(prev?.rewardAnchor||0,remote.pointsState.rewardAnchor||0,1092),
-            };
-            try {
-              localStorage.setItem('jd_points_state', JSON.stringify(merged));
-            } catch {}
-            return merged;
-          });
-        }
-        if (Array.isArray(remote.completedExerciseRecords)) {
-          setCompletedRecords((prev) => {
-            const map = new Map<string, CompletedExerciseRecord>();
-            [...prev, ...remote.completedExerciseRecords].forEach((r) => {
-              const key = `${r.taskId || r.id}_${r.day}_${normalizeWeekId(r.weekId)}`;
-              map.set(key, { ...r, taskId: r.taskId || r.id, weekId: r.weekId || currentWeekId });
-            });
-            const merged = Array.from(map.values());
-            try {
-              localStorage.setItem('jd_completed_records', JSON.stringify(merged));
-            } catch {}
-            return merged;
-          });
-        }
-        if (remote.mathProgress && typeof remote.mathProgress === 'object') {
-          const remoteTaskIds = Array.isArray(remote.mathProgress.completedTaskIds)
-            ? remote.mathProgress.completedTaskIds
-            : [];
-          const remoteRecords: CompletedMathRecord[] = Array.isArray(remote.mathProgress.completedRecords)
-            ? remote.mathProgress.completedRecords
-            : [];
-
-          setMathCompletedTaskIds((prev) => {
-            const merged = Array.from(new Set([...prev, ...remoteTaskIds]));
-            try {
-              localStorage.setItem(MATH_COMPLETED_TASK_IDS_KEY, JSON.stringify(merged));
-            } catch {}
-            return merged;
-          });
-
-          setMathCompletedRecords((prev) => {
-            const map = new Map<string, CompletedMathRecord>();
-            [...prev, ...remoteRecords].forEach((r) => {
-              const key = `${r.taskId || r.id}_${r.day}_${r.weekId || 1}`;
-              map.set(key, { ...r, taskId: r.taskId || r.id, isCorrect: r.isCorrect !== false });
-            });
-            const merged = Array.from(map.values());
-            try {
-              localStorage.setItem(MATH_COMPLETED_RECORDS_KEY, JSON.stringify(merged));
-            } catch {}
-            return merged;
-          });
-
-          const localSignatures = loadStoredQuestionSignatures();
-          const remoteHistory = Array.isArray(remote.mathProgress.recentQuestionHistory)
-            ? remote.mathProgress.recentQuestionHistory
-            : [];
-          const mergedSignatures = Array.from(new Set([...remoteHistory, ...localSignatures]));
-          setMathProgress((prev) => {
-            const recordMap = new Map<string, CompletedMathRecord>();
-            [...prev.completedRecords, ...remoteRecords].forEach((r) => {
-              const key = `${r.taskId || r.id}_${r.day}_${r.weekId || 1}`;
-              recordMap.set(key, { ...r, taskId: r.taskId || r.id, isCorrect: r.isCorrect !== false });
-            });
-            const deduplicatedMathRecords = Array.from(recordMap.values());
-
-            return {
-              ...prev,
-              ...remote.mathProgress,
-              completedTaskIds: Array.from(new Set([...prev.completedTaskIds, ...remoteTaskIds])),
-              completedRecords: deduplicatedMathRecords,
-              recentQuestionHistory: mergedSignatures,
-              currentWeekNumber: Math.max(
-                prev.currentWeekNumber || 1,
-                typeof remote.mathProgress.currentWeekNumber === 'number'
-                  ? remote.mathProgress.currentWeekNumber
-                  : 1
-              ),
-            };
-          });
-        }
+  const [syncStatus,setSyncStatus]=useState<SyncState>('idle');
+  const syncManager=React.useRef<ReturnType<typeof createProgressSynchronizer>|null>(null);
+  const syncSnapshot=React.useRef<PersistedUserProgress>({});
+  syncSnapshot.current={curriculum,starsCount,streakDays,pointsState,skippedExercises,pausedSession,
+    miniExamHistory,mistakes,claimedRewards,completedExerciseRecords:completedRecords,
+    mathProgress:{...mathProgress,completedTaskIds:[...new Set([...mathProgress.completedTaskIds,...mathCompletedTaskIds])],
+      completedRecords:mergeCompletedRecords(mathProgress.completedRecords,mathCompletedRecords)}};
+  useEffect(()=>{
+    const persist=(key:string,value:any)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
+    const apply=(remote:PersistedUserProgress)=>flushSync(()=>{
+      if(remote.learningAnswers)mergeLearningAnswers(remote.learningAnswers);
+      if(remote.curriculum){
+        const cur={...remote.curriculum};
+        if(Array.isArray(cur.scenes))cur.scenes=cur.scenes.map((scene:any)=>({...scene,imageSrc:getSceneImage(scene.id)}));
+        if(Array.isArray(cur.words))cur.words=sanitizeCurriculumWords(cur.words);
+        const existing=new Set((cur.words||[]).map((w:any)=>(w.cleanWord||w.word||'').toLowerCase()));
+        cur.words=[...(cur.words||[]),...DEFAULT_WEEK_1_WORDS.filter(dw=>!existing.has(dw.cleanWord.toLowerCase())&&!existing.has(dw.word.toLowerCase()))];
+        setCurriculum(cur);persist('jd_curriculum_v2',cur);
       }
-      isInitialRemoteLoadDone.current = true; setSyncReady(true);
+      if(typeof remote.starsCount==='number'){setStarsCount(remote.starsCount);persist('jd_total_stars',remote.starsCount);}
+      if(typeof remote.streakDays==='number'){setStreakDays(remote.streakDays);persist('jd_streak_days',remote.streakDays);}
+      if(Array.isArray(remote.skippedExercises)){setSkippedExercises(remote.skippedExercises);persist('jd_skipped_queue',remote.skippedExercises);}
+      if(remote.pausedSession!==undefined){setPausedSession(remote.pausedSession);persist('jd_paused_session',remote.pausedSession);}
+      if(Array.isArray(remote.miniExamHistory)){setMiniExamHistory(remote.miniExamHistory);persist('jd_mini_exam_results',remote.miniExamHistory);}
+      if(Array.isArray(remote.mistakes)){setMistakes(remote.mistakes);persist('jd_mistakes_v2',remote.mistakes);}
+      if(Array.isArray(remote.claimedRewards)){setClaimedRewards(remote.claimedRewards);persist('jd_claimed_rewards',remote.claimedRewards);}
+      if(remote.pointsState){setPersistedPointsState(remote.pointsState);persist('jd_points_state',remote.pointsState);}
+      if(Array.isArray(remote.completedExerciseRecords)){
+        const records=remote.completedExerciseRecords.map(r=>({...r,taskId:r.taskId||r.id}));
+        setCompletedRecords(records);persist('jd_completed_records',records);
+      }
+      if(remote.mathProgress&&typeof remote.mathProgress==='object'){
+        const ids=Array.isArray(remote.mathProgress.completedTaskIds)?remote.mathProgress.completedTaskIds:[];
+        const records=Array.isArray(remote.mathProgress.completedRecords)?remote.mathProgress.completedRecords:[];
+        setMathCompletedTaskIds(ids);persist(MATH_COMPLETED_TASK_IDS_KEY,ids);
+        setMathCompletedRecords(records);persist(MATH_COMPLETED_RECORDS_KEY,records);
+        setMathProgress(prev=>{const next={...prev,...remote.mathProgress,completedTaskIds:ids,completedRecords:records};saveMathProgressToStorage(next);return next;});
+      }
     });
-
-    return () => unsubscribe();
-  }, []);
-
-  // Queue backend sync whenever progress state updates
-  useEffect(() => {
-    if (!syncReady || !isInitialRemoteLoadDone.current) return;
-    queueProgressSync(
-      {
-        curriculum,
-        starsCount,
-        streakDays,
-        pointsState,
-        skippedExercises,
-        pausedSession,
-        miniExamHistory,
-        mistakes,
-        claimedRewards,
-        completedExerciseRecords: completedRecords,
-        mathProgress,
-      },
-      'jedidiah'
-    );
-  }, [
-    syncReady,
-    curriculum,
-    starsCount,
-    streakDays,
-    pointsState,
-    skippedExercises,
-    pausedSession,
-    miniExamHistory,
-    mistakes,
-    claimedRewards,
-    completedRecords,
-    mathProgress,
-  ]);
+    const manager=createProgressSynchronizer({read:()=>syncSnapshot.current,apply,status:setSyncStatus,legacyFields:legacySyncFields,identityChanged:setCloudCode});
+    syncManager.current=manager;manager.start();
+    return ()=>{manager.stop();syncManager.current=null;};
+  },[]);
+  useEffect(()=>{syncManager.current?.notify();},[curriculum,starsCount,streakDays,pointsState,skippedExercises,pausedSession,miniExamHistory,mistakes,claimedRewards,completedRecords,mathProgress,mathCompletedRecords,mathCompletedTaskIds]);
 
   // Modals
   const [showParentBackend, setShowParentBackend] = useState<boolean>(false);
@@ -743,7 +621,7 @@ export default function App() {
             {([{id:'heute',label:'Start'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathe'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Belohnungen'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-violet-600 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>})}
           </nav>
           <div className="flex items-center gap-2 shrink-0">
-            <button onClick={()=>setCloudOpen(v=>!v)} className={'flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold '+(syncStatus==='synced'?'bg-emerald-50 text-emerald-800 border-emerald-200':'bg-slate-50 text-slate-600 border-slate-200')} title="Geräte und Synchronisierung"><Cloud size={16}/><span className="hidden sm:inline">{syncStatus==='synced'?'Gesichert':syncStatus==='syncing'?'Sichert …':'Lokal'}</span></button>
+            <button onClick={()=>setCloudOpen(v=>!v)} className={'flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold '+(syncStatus==='synced'?'bg-emerald-50 text-emerald-800 border-emerald-200':'bg-slate-50 text-slate-600 border-slate-200')} title="Geräte und Synchronisierung" aria-label={'Geräte und Synchronisierung: '+syncLabels[syncStatus]}><Cloud size={16}/><span className="hidden sm:inline">{syncLabels[syncStatus]}</span></button>
             <button onClick={()=>openPrintForDay(activeDay)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" title="Arbeitsblatt drucken" aria-label="Arbeitsblatt drucken"><Printer size={19}/></button>
             <button id="btn-parent-dashboard" onClick={()=>setShowParentBackend(true)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Elternbereich" title="Elternbereich"><UserRound size={20}/><span className="sr-only">Profil</span></button>
           </div>
@@ -753,8 +631,14 @@ export default function App() {
         </nav>
         {['ueben','woerter','bildgeschichte'].includes(currentView)&&<nav aria-label="Deutsch Lernbereiche" className="border-t border-slate-100"><div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-2 overflow-x-auto">{([{id:'ueben',label:'Tagestraining'},{id:'woerter',label:'Wortschatz'},{id:'bildgeschichte',label:'Schreibwerkstatt'}] as {id:MainView,label:string}[]).map(item=><button key={item.id} onClick={()=>setCurrentView(item.id)} aria-current={currentView===item.id?'page':undefined} className={'whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 '+(currentView===item.id?'border-violet-600 text-violet-800':'border-transparent text-slate-600')}>{item.label}</button>)}</div></nav>}
       </header>
-      {cloudOpen&&<div className="max-w-5xl mx-auto w-full px-4 pt-3 print:hidden"><section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">Geräte verbinden</h2><button onClick={()=>setCloudOpen(false)} className="text-sm text-slate-600">Schließen</button></div><p className="text-sm text-slate-600">Verwende denselben privaten Familien-Code auf beiden Geräten. Teile ihn nicht öffentlich.</p>
-      {cloudCode?<><label className="block text-sm font-semibold">Familien-Code<input type="password" readOnly value={cloudCode} className="block border rounded-lg p-2 w-full mt-1" /></label><div className="flex flex-wrap gap-2"><button className="border rounded-lg px-3 py-2 text-sm" onClick={()=>navigator.clipboard.writeText(cloudCode)}>Code kopieren</button><button className="bg-teal-700 text-white rounded-lg px-3 py-2 text-sm" onClick={()=>location.reload()}>Jetzt synchronisieren</button></div></>:<><button className="bg-teal-700 text-white rounded-lg p-3 font-semibold" onClick={()=>{const code=generateFamilyCode();setFamilyCode(code);location.reload()}}>Familien-Code erstellen</button><div><input type="password" value={cloudInput} onChange={e=>setCloudInput(e.target.value)} placeholder="Familien-Code vom Hauptgerät" className="border rounded-lg p-3 w-full"/><button disabled={!/^[a-zA-Z0-9_-]{32,128}$/.test(cloudInput.trim())} onClick={()=>{setFamilyCode(cloudInput);location.reload()}} className="bg-teal-700 text-white rounded-lg p-3 mt-2 disabled:opacity-40">Verbinden</button></div></>}</section></div>}
+      {cloudOpen&&<div className="max-w-5xl mx-auto w-full px-4 pt-3 print:hidden"><section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">Geräte verbinden</h2><button onClick={()=>setCloudOpen(false)} className="text-sm text-slate-600">Schließen</button></div>
+        <p role="status" className={'font-semibold '+(syncStatus==='synced'?'text-emerald-800':'text-slate-700')}>{syncLabels[syncStatus]}</p>
+        <p className="text-sm text-slate-600">{syncStatus==='unlinked'?'Auf diesem Gerät ist kein Familien-Code gespeichert. Verwende den privaten Code des Hauptgeräts.':syncStatus==='unknown'?'Zu diesem Code wurde kein Cloud-Lernstand gefunden. Prüfe den Code am Hauptgerät.':syncStatus==='invalid'?'Dieser Familien-Code ist ungültig. Bitte prüfe ihn.':syncStatus==='review'||syncStatus==='conflict'?'Lokaler und Cloud-Lernstand unterscheiden sich. Beide bleiben unverändert. Bitte den Lernstand mit einem Elternteil prüfen.':syncStatus==='unavailable'||syncStatus==='offline'?'Dein Lernstand bleibt auf diesem Gerät gespeichert. Sobald die Verbindung zurück ist, wird der Abgleich erneut versucht.':syncStatus==='pending'?'Änderungen sind lokal gespeichert und warten auf den Cloud-Abgleich.':'Verwende denselben privaten Familien-Code auf beiden Geräten. Teile ihn nicht öffentlich.'}</p>
+        {cloudCode&&<><label className="block text-sm font-semibold">Familien-Code<input type="password" readOnly value={cloudCode} className="block border rounded-lg p-2 w-full mt-1" /></label><div className="flex flex-wrap gap-2"><button className="border rounded-lg px-3 py-2 text-sm" onClick={()=>navigator.clipboard.writeText(cloudCode)}>Code kopieren</button><button className="bg-teal-700 text-white rounded-lg px-3 py-2 text-sm" onClick={()=>syncManager.current?.refresh()}>Jetzt synchronisieren</button></div></>}
+        {(!cloudCode||syncStatus==='invalid'||syncStatus==='unknown')&&<div><label className="block font-semibold">Familien-Code vom Hauptgerät<input type="password" value={cloudInput} onChange={e=>setCloudInput(e.target.value)} autoComplete="off" className="border rounded-lg p-3 w-full"/></label><button disabled={!/^[a-zA-Z0-9_-]{32,128}$/.test(cloudInput.trim())} onClick={async()=>{if(await syncManager.current?.link(cloudInput))setCloudInput('');}} className="bg-teal-700 text-white rounded-lg p-3 mt-2 disabled:opacity-40">Verbinden</button></div>}
+        {(syncStatus==='review'||syncStatus==='conflict')&&<button className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{const payload={...syncSnapshot.current,learningAnswers:collectLearningAnswers()};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LernPilot-lokaler-Lernstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Lokalen Lernstand sichern</button>}
+        {!cloudCode&&<button className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{if(window.confirm('Nur einen neuen Familien-Code erstellen, wenn deine Familie noch keinen Code besitzt. Der lokale Lernstand wird unter einem neuen Code gesichert. Fortfahren?'))void syncManager.current?.create();}}>Neuen Familien-Code erstellen</button>}
+      </section></div>}
       {/* Main Dynamic Workspace */}
       <main className="flex-1 flex flex-col items-center justify-start p-3 sm:p-6 w-full">
         {/* VIEW 1: HEUTE (Today's Mission) */}
@@ -976,3 +860,4 @@ export default function App() {
     </div>
   );
 }
+

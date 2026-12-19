@@ -1,7 +1,6 @@
 import { DayOfWeek } from '../types/lernwoerter';
 import { CompletedMathRecord, MathExercise, MathProgressState, QuestionHistoryEntry } from '../types/math';
 import { generateDailyMathPlan, getMathExerciseSignature } from './mathExerciseEngine';
-import { queueProgressSync } from './progressSyncService';
 
 const MATH_STORAGE_KEY = 'jd_math_progress_v1';
 const MATH_QUESTION_HISTORY_KEY = 'jd_math_question_history_v1';
@@ -197,10 +196,8 @@ export function saveMathProgressToStorage(state: MathProgressState): void {
         saveStoredQuestionSignatures(state.recentQuestionHistory);
       }
     }
-    // Also push to persistent server progress endpoint via queueProgressSync
-    queueProgressSync({
-      mathProgress: state,
-    });
+    // App owns the complete revisioned synchronization snapshot. A partial
+    // math-only request must never replace a queued full learner snapshot.
   } catch (e) {
     console.warn('Failed to save math progress to localStorage:', e);
   }
@@ -395,3 +392,4 @@ export function clearMathQuestionHistory(): void {
     console.warn('Failed to clear question history from localStorage:', e);
   }
 }
+
