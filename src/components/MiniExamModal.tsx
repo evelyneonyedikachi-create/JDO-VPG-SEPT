@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { LernwortItem, MiniExamQuestion, MiniExamResult } from '../types/lernwoerter';
+import LernwortVisual from './LernwortVisual';
 import { generateMiniExam } from '../services/exerciseEngine';
 import { playChime } from '../utils/soundEffects';
 import { speakGerman } from '../services/speechSynthesisService';
@@ -320,9 +321,15 @@ export const MiniExamModal: React.FC<MiniExamModalProps> = ({
               <div className="space-y-6">
                 {/* Visual / Emoji Header */}
                 <div className="flex items-center gap-4 p-4 rounded-2xl bg-gradient-to-r from-indigo-50/70 to-slate-50 border border-indigo-100">
-                  <div className="w-16 h-16 rounded-2xl bg-white border border-indigo-200 shadow-sm flex items-center justify-center text-4xl shrink-0 select-none">
-                    {currentQ.emoji || '📝'}
-                  </div>
+                  {/* Semantic pictures appear only during an explicit hint or after submission.
+                      This avoids giving away answers in vocabulary/grammar questions. */}
+                  {(hintActive || status === 'submitted') && words.some(word => word.id === currentQ.wordId) ? (
+                    <LernwortVisual word={words.find(word => word.id === currentQ.wordId)!} compact />
+                  ) : (
+                    <div className="w-12 h-12 rounded-2xl bg-white border border-indigo-200 flex items-center justify-center shrink-0" aria-hidden="true">
+                      <HelpCircle className="w-6 h-6 text-indigo-600" />
+                    </div>
+                  )}
                   <div className="flex-1">
                     <span className="text-xs font-black uppercase text-indigo-800 tracking-wider">
                       Aufgabenstellung
@@ -476,3 +483,4 @@ export const MiniExamModal: React.FC<MiniExamModalProps> = ({
     </div>
   );
 };
+
