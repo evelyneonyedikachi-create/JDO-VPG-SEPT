@@ -476,15 +476,15 @@ export const SterneRewardsScreen: React.FC<SterneRewardsScreenProps> = ({
           {badges.map((b) => (
             <div
               key={b.id}
-              className={`p-5 rounded-3xl border transition-all flex items-center justify-between ${
+              className={`p-5 rounded-3xl border transition-all flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 ${
                 b.unlocked
                   ? 'bg-white border-amber-300 shadow-md'
                   : 'bg-slate-50 border-slate-200 opacity-60'
               }`}
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 min-w-0">
                 <div
-                  className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shadow-sm text-white bg-gradient-to-tr ${b.color}`}
+                  className={`w-14 h-14 shrink-0 rounded-2xl flex items-center justify-center text-2xl shadow-sm text-white bg-gradient-to-tr ${b.color}`}
                 >
                   {b.unlocked ? <Trophy className="w-7 h-7 text-amber-200" /> : <Award className="w-7 h-7 text-white/70" />}
                 </div>
@@ -499,7 +499,7 @@ export const SterneRewardsScreen: React.FC<SterneRewardsScreenProps> = ({
                 </div>
               </div>
 
-              <div className="shrink-0 text-right">
+              <div className="shrink-0 self-start lg:self-auto lg:text-right">
                 {b.unlocked ? (
                   <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -531,3 +531,4 @@ export const SterneRewardsScreen: React.FC<SterneRewardsScreenProps> = ({
     </div>
   );
 };
+

@@ -183,7 +183,7 @@ export const LernwoerterWordExplorer: React.FC<LernwoerterWordExplorerProps> = (
       ) : (
         /* TABLE LIST MODE (Exact authentic worksheet styling) */
         <div className="bg-white rounded-3xl shadow-lg border border-slate-200 overflow-hidden divide-y divide-slate-100">
-          <div className="bg-slate-50/80 px-6 py-4 flex items-center justify-between border-b border-slate-200">
+          <div className="bg-slate-50/80 px-4 sm:px-6 py-4 flex flex-col sm:flex-row gap-2 sm:items-center justify-between border-b border-slate-200">
             <div className="text-sm font-black text-slate-800 flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-indigo-600" />
               <span>Lernwörter-Tabelle & Satzmuster (Ich, Du, Er/Sie, Wir, Ihr, Sie)</span>
@@ -210,9 +210,9 @@ export const LernwoerterWordExplorer: React.FC<LernwoerterWordExplorerProps> = (
                       playChime('click');
                       setExpandedWordId(isExpanded ? null : item.id);
                     }}
-                    className="p-4 sm:p-5 flex items-center justify-between cursor-pointer gap-4"
+                    className="p-4 sm:p-5 flex items-center justify-between cursor-pointer gap-2 sm:gap-4"
                   >
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                       <div className="shrink-0">
                         <LernwortVisual word={item} compact />
                       </div>
@@ -299,3 +299,4 @@ export const LernwoerterWordExplorer: React.FC<LernwoerterWordExplorerProps> = (
     </div>
   );
 };
+
