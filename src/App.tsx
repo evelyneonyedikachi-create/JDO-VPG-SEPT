@@ -835,6 +835,7 @@ export default function App() {
             weeklyOverview={weeklyOverview}
             completedRecords={completedRecords}
             mathProgress={mathProgress}
+            onSelectMathWeek={(week) => setMathProgress(prev => ({ ...prev, currentWeekNumber: week }))}
           />
         );
       })()}
@@ -860,4 +861,5 @@ export default function App() {
     </div>
   );
 }
+
 
