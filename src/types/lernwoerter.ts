@@ -1,3 +1,5 @@
+import type {Selection} from '../services/vocabularySchedule';
+import type {GeneratedExercise} from '../services/exerciseEngine';
 export type Wortart = 'Nomen' | 'Verb' | 'Adjektiv';
 export type Artikel = 'der' | 'die' | 'das' | '';
 export type DayOfWeek = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday';
@@ -82,6 +84,7 @@ export interface DailyExerciseSet {
 }
 
 export interface WeeklyCurriculum {
+  vocabularySelections?: Selection[];
   id: string;
   weekNumber: number;
   title: string;
@@ -129,6 +132,10 @@ export interface PausedSessionState {
   level: DifficultyLevel;
   exerciseIndex: number;
   exerciseQueueIds: string[];
+  exerciseQueueSnapshot?: GeneratedExercise[];
+  currentWordBlocks?: string[];
+  attemptCount?: number;
+  assisted?: boolean;
   currentInputText?: string;
   currentSelectedOption?: string;
   currentHandwritingStrokes?: any[];

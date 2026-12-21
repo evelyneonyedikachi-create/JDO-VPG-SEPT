@@ -1,3 +1,4 @@
+import {eligible,taskId,type Plan} from './vocabularySchedule';
 import {
   DayOfWeek,
   DifficultyLevel,
@@ -1162,9 +1163,23 @@ export function generateDailyExercisePlan(params: {
   weakWords?: string[];
   mistakes?: PracticeMistake[];
   skippedCount?: number;
+  vocabularyPlan?: Plan|null;
+  revisionIds?: string[];
 }): DailyExercisePlan {
   const { day, words, level, weakWords = [], skippedCount = 0 } = params;
 
+  const scoped=params.vocabularyPlan;
+  if(scoped){
+    const slots=scoped.slots[day];
+    const count=day==='saturday'&&skippedCount>0?Math.max(1,4-skippedCount):4;
+    const required=slots.slice(0,count).map((slot,i)=>{
+      const type:GeneratedExercise['type']=slot.kind==='spelling'?(i%2?'spelling_choice':'missing_letters'):day==='wednesday'?'sentence_builder':day==='thursday'?'sentence_expand':slot.word.wortart==='Verb'?'verb_conjugation':slot.word.wortart==='Nomen'?'plural_choice':'adjective_form';
+      return {...createWordExercise(slot.word,type,day,level,type==='verb_conjugation'?(i%2?'er':'du'):undefined),id:taskId(scoped,day,slot)};
+    });
+    const school=createSchoolGrammarFocusExercise(day,level,scoped.group+Math.round((Date.parse(scoped.week)-Date.parse('2026-12-28'))/604800000));
+    const safe=eligible(words),due=(params.revisionIds||[]).flatMap(id=>{const w=safe.find(x=>x.id===id);const application=day==='tuesday'||day==='thursday'||day==='saturday';return w?[{...createWordExercise(w,application?'sentence_builder':'missing_letters',day,level),id:'lp_revision_'+scoped.week+'_'+day+'_'+id+'_'+(application?'application':'spelling')}]:[];});
+    return {heuteEmpfohlen:[...required,{...school,id:school.id+'__lp_'+scoped.week}],nochOffen:safe.filter(w=>!slots.some(s=>s.word.id===w.id)).flatMap(w=>[createWordExercise(w,'missing_letters',day,level),createWordExercise(w,'sentence_builder',day,level)]).slice(0,15),schwerpunktExtra:[...due,...generateReinforcementExercises(weakWords,safe,level)],isSaturdayLightened:day==='saturday'&&skippedCount>0,skippedCount};
+  }
   // QUALITY GATE FILTER:
   // Only words that are approved and have valid non-generic sentences enter exercise generation.
   // Words with validationStatus === 'needs_review' or 'rejected' are withheld until parent approval.

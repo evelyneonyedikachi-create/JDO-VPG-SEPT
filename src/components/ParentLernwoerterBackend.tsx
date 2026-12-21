@@ -1,3 +1,4 @@
+import {VocabularyCoverageMonitor} from './VocabularyCoverageMonitor';
 import { MathQAInspection } from './math/MathQAInspection';
 import { Lernvideothek } from './Lernvideothek';
 import React, { useState } from 'react';
@@ -166,7 +167,7 @@ export const ParentLernwoerterBackend: React.FC<ParentLernwoerterBackendProps> =
     }
   };
 
-  const [activeTab, setActiveTab] = useState<'words' | 'mathe' | 'dashboard' | 'spaced_repetition' | 'videos'>('words');
+  const [activeTab, setActiveTab] = useState<'words' | 'mathe' | 'dashboard' | 'spaced_repetition' | 'videos' | 'coverage'>('words');
   const [showPenTestModal, setShowPenTestModal] = useState<boolean>(false);
   const [selectedHandwritingView, setSelectedHandwritingView] = useState<{
     title: string;
@@ -536,6 +537,7 @@ export const ParentLernwoerterBackend: React.FC<ParentLernwoerterBackendProps> =
             <span>Wochen-Fortschritt</span>
           </button>
 
+          <button type="button" onClick={()=>setActiveTab('coverage')} className={`px-4 py-2 rounded-xl font-black ${activeTab==='coverage'?'bg-white text-sky-900':'text-slate-700'}`}>Wortschatz-Fortschritt</button>
           <button
             onClick={() => setActiveTab('spaced_repetition')}
             className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all ${
@@ -956,68 +958,7 @@ export const ParentLernwoerterBackend: React.FC<ParentLernwoerterBackendProps> =
                 </div>
               )}
 
-              {/* TEMPORARY QA REPORT: WOCHEN-ABDECKUNG DER LERNWÖRTER (Requirement 2) */}
-              {(() => {
-                const coverage = validateWeeklyPlanCoverage(curriculum.words);
-                return (
-                  <div className="p-6 rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-blue-50/70 space-y-4 shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">📊</span>
-                        <div>
-                          <h4 className="font-black text-indigo-950 text-base sm:text-lg">
-                            QA-Bericht: Wochen-Abdeckung der Lernwörter
-                          </h4>
-                          <p className="text-xs text-slate-500 font-medium">
-                            Alle 14 Lernwörter müssen mind. 2× in den 30 Wochen-Aufgaben vorkommen (1× Rechtschreibung, 1× Grammatik/Satzbau).
-                          </p>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-xs font-black px-3 py-1.5 rounded-full border ${
-                          coverage.sufficientCoverage
-                            ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                            : 'bg-rose-100 text-rose-900 border-rose-300'
-                        }`}
-                      >
-                        {coverage.sufficientCoverage
-                          ? '✅ 100% Abdeckung (alle Wörter ≥ 2)'
-                          : '⚠️ Unzureichende Abdeckung'}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-2.5 pt-1">
-                      {coverage.weeklyWords.map((wordName) => {
-                        const count = coverage.counts[wordName.toLowerCase()] || 0;
-                        const isSufficient = count >= 2;
-                        return (
-                          <div
-                            key={wordName}
-                            className={`p-3 rounded-2xl border text-center transition-all ${
-                              isSufficient
-                                ? 'bg-white/90 border-emerald-200 text-emerald-950 shadow-2xs'
-                                : 'bg-rose-50 border-rose-300 text-rose-950 font-black'
-                            }`}
-                          >
-                            <div className="text-xs font-bold truncate text-slate-700">{wordName}</div>
-                            <div
-                              className={`text-base font-black mt-0.5 ${
-                                isSufficient ? 'text-indigo-600' : 'text-rose-600'
-                              }`}
-                            >
-                              {count} {count === 1 ? 'Aufgabe' : 'Aufgaben'}
-                            </div>
-                            <div className="text-[10px] font-bold text-slate-400 mt-0.5">
-                              {count >= 2 ? '✓ Erfüllt' : '⚠️ Zu wenig'}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-
+              <button type="button" onClick={()=>setActiveTab('coverage')} className="w-full rounded-xl bg-sky-50 border border-sky-300 p-4 font-bold text-sky-900">Wortschatz-Fortschritt und Wochenplanung öffnen</button>
               {/* WEAK WORDS & STRONGEST WORDS OVERVIEW */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Weak Words */}
@@ -1303,6 +1244,7 @@ export const ParentLernwoerterBackend: React.FC<ParentLernwoerterBackendProps> =
             </div>
           )}
 
+          {activeTab === 'coverage' && <><VocabularyCoverageMonitor curriculum={curriculum} records={completedRecords} mistakes={mistakes} onSave={onSaveCurriculum}/><details className="p-4 border rounded-xl"><summary>Historischer Plan (Diagnose bis zur Umstellung)</summary>{Object.entries(validateWeeklyPlanCoverage(curriculum.words).counts).map(([word,count])=><p key={word}>{word}: {count}</p>)}</details></>}
           {activeTab === 'videos' && <Lernvideothek />}
 
           {/* TAB 4: MATHE-TRAINING (QA & LEHRPLAN) */}

@@ -1,3 +1,4 @@
+import {matchesTask,type Plan} from './vocabularySchedule';
 import { DayOfWeek, LernwortItem, PausedSessionState, SkippedExerciseItem } from '../types/lernwoerter';
 import {
   CompletedExerciseRecord,
@@ -28,11 +29,13 @@ export function calculateAllDaysProgress({
   completedRecords,
   pausedSession,
   skippedExercises,
+  vocabularyPlan,
 }: {
   words: LernwortItem[];
   completedRecords: CompletedExerciseRecord[];
   pausedSession: PausedSessionState | null;
   skippedExercises: SkippedExerciseItem[];
+  vocabularyPlan?: Plan|null;
 }): Record<DayOfWeek, DayProgressSummary> {
   const result: Partial<Record<DayOfWeek, DayProgressSummary>> = {};
 
@@ -43,7 +46,8 @@ export function calculateAllDaysProgress({
       day,
       words,
       level: 'profi',
-      skippedCount: skippedExercises.filter((s) => s.day === day).length,
+      skippedCount: vocabularyPlan?skippedExercises.length:skippedExercises.filter((s) => s.day === day).length,
+      vocabularyPlan,
     });
 
     const mandatoryIds = plan.heuteEmpfohlen.map((e) => e.id);
@@ -57,7 +61,7 @@ export function calculateAllDaysProgress({
 
     // Count how many mandatory tasks have been completed
     const completedCount = mandatoryIds.filter(
-      (mId) => dayCompletedIds.includes(mId) || dayCompletedIds.some((cId) => cId.startsWith(mId))
+      (mId) => completedRecords.some(r=>r.day===day&&matchesTask(r,mId))
     ).length;
 
     const daySkipped = skippedExercises.filter((s) => s.day === day).length;
@@ -117,13 +121,13 @@ export function calculateAllDaysProgress({
     // Build detailed task breakdown for exact outstanding task tracking (User Request)
     const dayTasks: DayTaskDetail[] = plan.heuteEmpfohlen.map((ex, exIdx) => {
       const matchingRec = completedRecords.find(
-        (r) => r.day === day && (r.id === ex.id || r.id.startsWith(ex.id) || ex.id.startsWith(r.id))
+        (r) => r.day === day && matchesTask(r,ex.id)
       );
       const isDone = !!matchingRec;
       const isSkip = skippedExercises.some(
         (s) => s.day === day && (s.exerciseId === ex.id || s.id === ex.id)
       );
-      const isPause = isPaused && pausedSession?.exerciseIndex === exIdx;
+      const isPause = isPaused && pausedSession?.exerciseQueueIds[pausedSession.exerciseIndex]===ex.id;
       const isFocus = ex.id.includes('reinf_') || ex.id.includes('adaptive_');
 
       let taskStatus: 'completed' | 'open' | 'skipped' | 'paused' | 'focus' = 'open';
@@ -278,6 +282,7 @@ export function determineNextRecommendedTask({
   skippedExercises,
   weakWords,
   completedRecords,
+  vocabularyPlan,
 }: {
   currentDay: DayOfWeek;
   words: LernwortItem[];
@@ -286,6 +291,7 @@ export function determineNextRecommendedTask({
   skippedExercises: SkippedExerciseItem[];
   weakWords: string[];
   completedRecords: CompletedExerciseRecord[];
+  vocabularyPlan?: Plan|null;
 }): NextRecommendedTask {
   // PRIORITY 1: Paused task
   if (pausedSession) {
@@ -346,12 +352,14 @@ export function determineNextRecommendedTask({
       day: currentDay,
       words,
       level: 'profi',
+      vocabularyPlan,
+      skippedCount:vocabularyPlan?skippedExercises.length:0,
     });
     const completedIds = completedRecords
       .filter((r) => r.day === currentDay)
       .map((r) => r.id);
     const nextUnfinished = plan.heuteEmpfohlen.find(
-      (e) => !completedIds.includes(e.id) && !completedIds.some((c) => c.startsWith(e.id))
+      (e) => !completedRecords.some(r=>r.day===currentDay&&matchesTask(r,e.id))
     ) || plan.heuteEmpfohlen[0];
 
     return {

@@ -1,0 +1,23 @@
+import React,{useState} from 'react';
+import {planWeek,mastery,groups,nextWeek,viennaWeek,selectNext,taskId,matchesTask,START_WEEK} from '../services/vocabularySchedule';
+import type {WeeklyCurriculum,PracticeMistake,DayOfWeek} from '../types/lernwoerter';
+import type {CompletedExerciseRecord} from '../types/progress';
+const labels:Record<string,string>={not_practised:'Noch nicht geübt',practised:'Geübt · Nachweis offen',building:'Im Aufbau',secure:'Sicher'};
+const days:Record<DayOfWeek,string>={monday:'Mo',tuesday:'Di',wednesday:'Mi',thursday:'Do',friday:'Fr',saturday:'Sa'};
+export function VocabularyCoverageMonitor({curriculum,records,mistakes,onSave}:{curriculum:WeeklyCurriculum;records:CompletedExerciseRecord[];mistakes:PracticeMistake[];onSave:(c:WeeklyCurriculum)=>void}){
+ const week=viennaWeek(),target=week<START_WEEK?START_WEEK:week,next=nextWeek(),p=planWeek(curriculum.words,target,curriculum.vocabularySelections),m=mastery(curriculum.words,records,mistakes);
+ const [group,setGroup]=useState(planWeek(curriculum.words,next,curriculum.vocabularySelections)?.group||p?.group||0);
+ const [filter,setFilter]=useState('all'),[saved,setSaved]=useState(false);
+ const shown=m.filter(x=>filter==='all'||filter==='active'&&p?.active.some(w=>w.id===x.word.id)||filter==='due'&&x.due||filter==='outstanding'&&!x.count||filter==='secure'&&x.status==='secure');
+ return <section className="space-y-5"><header className="rounded-2xl bg-sky-50 border border-sky-200 p-4 sm:p-6 space-y-3">
+ <h3 className="text-2xl font-black text-sky-950">Wortschatz-Fortschritt</h3><p>{week<START_WEEK?'Vorschau ab':'Lernwoche ab'} {target} · Lernwörter {p?.group||'—'}</p>
+ <p>Jedes aktive Wort wird zweimal eingeplant: Rechtschreibung und Anwendung. Ältere Wörter werden regelmäßig wiederholt. Fällige Wiederholungen sind freiwillig zusätzlich verfügbar.</p>
+ <label className="block font-semibold">Lerngruppe für die nächste Woche ({next})<select value={group} onChange={e=>{setGroup(Number(e.target.value));setSaved(false)}} className="block w-full max-w-md mt-2 p-3 border rounded-xl bg-white">{groups(curriculum.words).map(g=><option key={g} value={g}>Lernwörter {g}</option>)}</select></label>
+ <button type="button" disabled={!group} onClick={()=>{onSave(selectNext(curriculum,group));setSaved(true)}} className="px-4 py-3 bg-sky-800 text-white rounded-xl font-bold">Für nächste Woche speichern</button>
+ {saved&&<p role="status" className="text-emerald-800 font-bold">Lokal gespeichert. Die Auswahl wird über den bestehenden Cloud-Abgleich synchronisiert.</p>}
+ <p>Lernwörter 6 bleiben offen, solange die originale Schulliste nicht vorliegt.</p></header>
+ <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Wörter',m.length],['Sicher',m.filter(x=>x.status==='secure').length],['Wiederholung offen',m.filter(x=>x.due).length],['Noch nicht geübt',m.filter(x=>!x.count).length]].map(([label,n])=><div key={label} className="p-3 bg-white border rounded-xl"><strong className="block text-2xl text-sky-900">{n}</strong><span>{label}</span></div>)}</div>
+ <p>„Sicher“ bedeutet mindestens drei eigenständige Übungstage mit Rechtschreibung und Anwendung ohne neueren Fehler. Historische Abschlüsse zählen als Übungsnachweis, nicht automatisch als Beherrschung.</p>
+ <label className="block font-semibold">Ansicht <select value={filter} onChange={e=>setFilter(e.target.value)} className="p-2 bg-white border rounded-lg"><option value="all">Alle Wörter</option><option value="active">Aktuelle Lerngruppe</option><option value="due">Wiederholung offen</option><option value="outstanding">Noch nicht geübt</option><option value="secure">Sicher</option></select></label>
+ <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{shown.map(x=><article key={x.word.id} className="bg-white border rounded-xl p-4 space-y-1"><div className="flex flex-wrap justify-between gap-2"><strong className="text-xl">{x.word.word}</strong><span>Gruppe {x.word.group}</span></div><p className={x.status==='secure'?'font-bold text-emerald-800':'font-semibold'}>{labels[x.status]}</p><p>Zuletzt: {x.lastPractised||'—'} · Übungen: {x.count}</p><p className={x.due?'font-semibold text-amber-900':''}>Wiederholung: {x.revisionDue||'Erste Übung offen'}{x.due&&x.revisionDue?' (fällig)':''}</p>{p&&<p>{Object.entries(p.slots).flatMap(([d,ss])=>ss.filter(s=>s.word.id===x.word.id).map(s=><span key={taskId(p,d as DayOfWeek,s)} className="inline-block mr-2">{records.some(r=>matchesTask(r,taskId(p,d as DayOfWeek,s)))?'✓ ':''}{days[d as DayOfWeek]} {s.kind==='spelling'?'Schreiben':'Anwendung'}</span>))}</p>}</article>)}</div>{!shown.length&&<p>Keine Wörter in dieser Ansicht.</p>}</section>;
+}

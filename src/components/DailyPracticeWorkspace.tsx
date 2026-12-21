@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import {matchesTask,practiceKind,viennaDate,resolvePausedQueue,type Plan} from '../services/vocabularySchedule';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   DayOfWeek,
   DifficultyLevel,
@@ -89,6 +90,8 @@ interface DailyPracticeWorkspaceProps {
   completedRecords?: CompletedExerciseRecord[];
   onRecordCompletedExercise?: (record: CompletedExerciseRecord) => void;
   daysProgress?: Record<DayOfWeek, DayProgressSummary>;
+  vocabularyPlan?: Plan|null;
+  revisionIds?: string[];
   initialExerciseId?: string | null;
   onClearInitialExerciseId?: () => void;
 }
@@ -114,10 +117,14 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
   completedRecords = [],
   onRecordCompletedExercise,
   daysProgress,
+  vocabularyPlan,revisionIds,
   initialExerciseId,
   onClearInitialExerciseId,
 }) => {
-  const [level, setLevel] = useState<DifficultyLevel>('starter');
+  const [level, setLevel] = useState<DifficultyLevel>(pausedSession?.day===currentDay?pausedSession.level:'starter');
+  const assisted=useRef(false);
+  const resumed=useRef(false);
+  const [resumeBlocked,setResumeBlocked]=useState(false);
   const [exerciseIndex, setExerciseIndex] = useState<number>(0);
 
   // QA Debug task ID tracking state (User Request)
@@ -241,8 +248,9 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
       level,
       weakWords,
       skippedCount: skippedExercises.length,
+      vocabularyPlan,revisionIds,
     });
-    setDailyPlan(plan);
+    setDailyPlan(plan);setResumeBlocked(false);resumed.current=false;
     const exList = plan.heuteEmpfohlen;
     setMandatoryExerciseIds(exList.map((e) => e.id));
 
@@ -288,20 +296,14 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
 
     // If there is a paused session for this day & level, resume it!
     if (pausedSession && pausedSession.day === currentDay && pausedSession.level === level) {
-      setExerciseQueue(exList);
-      setExerciseIndex(Math.min(pausedSession.exerciseIndex, exList.length - 1));
-      setTextInput(pausedSession.currentInputText || '');
-      setSelectedOption(pausedSession.currentSelectedOption || '');
-      if (pausedSession.currentHandwritingStrokes) {
-        setHandwritingStrokes(pausedSession.currentHandwritingStrokes);
-      }
-      if (pausedSession.inputPreference) {
-        setInputMethod('keyboard');
-      }
-      setPauseNotification('Pausierte Einheit erfolgreich fortgesetzt! 🚀');
-      setTimeout(() => setPauseNotification(null), 4000);
-      setIsCurrentVoluntaryRepeat(false);
-      setLastOpenedTaskId(exList[Math.min(pausedSession.exerciseIndex, exList.length - 1)]?.id || null);
+      const legacy=generateDailyExercisePlan({day:currentDay,words,level,weakWords,skippedCount:skippedExercises.length});
+      const resolved=resolvePausedQueue(pausedSession,[...allAvailableTasks,...legacy.heuteEmpfohlen,...legacy.nochOffen,...legacy.schwerpunktExtra]);
+      if(!resolved){setExerciseQueue([]);setExerciseIndex(0);setResumeBlocked(true);return;}
+      resumed.current=true;resetCurrentInputs();setExerciseQueue(resolved);setExerciseIndex(pausedSession.exerciseIndex);
+      setTextInput(pausedSession.currentInputText||'');setSelectedOption(pausedSession.currentSelectedOption||'');setSelectedWordBlocks(pausedSession.currentWordBlocks||[]);
+      setAttemptCount(pausedSession.attemptCount||0);assisted.current=pausedSession.assisted!==false;
+      if(pausedSession.currentHandwritingStrokes)setHandwritingStrokes(pausedSession.currentHandwritingStrokes);
+      setInputMethod('keyboard');setLastOpenedTaskId(resolved[pausedSession.exerciseIndex].id);setIsCurrentVoluntaryRepeat(false);
     } else {
       // Find first uncompleted exercise in the daily plan so child never reopens finished work
       const dayCompletedIds = completedRecords
@@ -309,7 +311,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
         .map((r) => r.id);
 
       const firstUncompletedIdx = exList.findIndex(
-        (ex) => !dayCompletedIds.includes(ex.id) && !dayCompletedIds.some((c) => c.startsWith(ex.id))
+        (ex) => !completedRecords.some(r=>r.day===currentDay&&matchesTask(r,ex.id))
       );
 
       setExerciseQueue(exList);
@@ -332,7 +334,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
     loadExercises();
     setMistakeList([]);
     setSessionPointsEarned(0);
-  }, [currentDay, level, words, skippedExercises.length]);
+  }, [currentDay, level, words, skippedExercises.length, vocabularyPlan?.week, vocabularyPlan?.group]);
 
   // Jump to specific exercise if requested from parent or day-card click
   useEffect(() => {
@@ -394,16 +396,18 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
   const isReinforcementTask = currentEx && (currentEx.id.includes('reinf_') || currentEx.id.includes('adaptive_'));
   const isCurrentBonus = currentEx && !mandatoryExerciseIds.includes(currentEx.id);
 
+  const evidence=(force=false)=>currentEx?.word?{wordId:currentEx.word.id,wordClean:currentEx.word.cleanWord,kind:practiceKind(currentEx.type),outcome:(force||assisted.current||attemptCount>0||revealedWordHelp||feedbackStatus==='revealed'?'assisted':'independent') as 'assisted'|'independent'}:undefined;
+  const observeRepeat=(force=false)=>{const wordPractice=evidence(force);if(!vocabularyPlan||!wordPractice||!currentEx)return;const id='lp_observation_'+viennaDate()+'_'+currentEx.id;onRecordCompletedExercise?.({id,taskId:id,day:currentDay,pointsEarned:0,completedAt:Date.now(),isVoluntaryRepeat:true,wordPractice});};
   // Check if an exercise ID is already in completed records
   const isExerciseAlreadyCompleted = (exId: string): boolean => {
     return completedRecords.some(
-      (r) => r.day === currentDay && (r.id === exId || r.id.startsWith(exId) || exId.startsWith(r.id))
+      (r) => r.day === currentDay && matchesTask(r,exId)
     );
   };
 
   const getExercisePointsEarned = (exId: string): number => {
     const rec = completedRecords.find(
-      (r) => r.day === currentDay && (r.id === exId || r.id.startsWith(exId) || exId.startsWith(r.id))
+      (r) => r.day === currentDay && matchesTask(r,exId)
     );
     return rec?.pointsEarned ?? (level === 'starter' ? 4 : level === 'profi' ? 6 : 8);
   };
@@ -411,7 +415,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
   // Mandatory goal tracking
   const dayCompletedRecords = completedRecords.filter((r) => r.day === currentDay);
   const completedMandatoryCount = mandatoryExerciseIds.filter((mId) =>
-    dayCompletedRecords.some((r) => r.id === mId || r.id.startsWith(mId))
+    dayCompletedRecords.some((r) => matchesTask(r,mId))
   ).length;
 
   const isMandatoryDone = completedMandatoryCount >= Math.min(5, mandatoryExerciseIds.length || 5);
@@ -448,6 +452,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
       : 'Geschichten-Profi';
 
   const resetCurrentInputs = () => {
+    assisted.current=false;
     setSelectedOption('');
     setTextInput('');
     setSelectedWordBlocks([]);
@@ -499,6 +504,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
         level,
         exerciseIndex,
         exerciseQueueIds: exerciseQueue.map((e) => e.id),
+        exerciseQueueSnapshot:exerciseQueue,currentWordBlocks:selectedWordBlocks,attemptCount,assisted:assisted.current||attemptCount>0,
         currentInputText: textInput,
         currentSelectedOption: selectedOption,
         currentHandwritingStrokes: handwritingStrokes,
@@ -540,7 +546,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
       resetCurrentInputs();
     } else {
       setIsCompleted(true);
-      if (onSavePauseSession) {
+      if (onSavePauseSession && (!pausedSession || resumed.current)) {
         onSavePauseSession(null);
       }
     }
@@ -604,6 +610,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
             pointsEarned,
             completedAt: Date.now(),
             isVoluntaryRepeat: false,
+            wordPractice:evidence(),
             inputMethod: activeInputMode,
             handwritingStrokes: activeInputMode === 'handwriting' && handwritingStrokes.length > 0 ? [...handwritingStrokes] : undefined,
             confirmedText: evalRes.confirmedText,
@@ -614,6 +621,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
         const styleNote = evalRes.styleSuggestion ? ` (💡 Noch natürlicher klingt: „${evalRes.styleSuggestion}“)` : '';
         setHintMessage(`✅ Sehr gut! Dein Satz ist richtig: „${evalRes.confirmedText}“${styleNote} (+${pointsEarned} Punkte ⭐)`);
       } else {
+        observeRepeat();
         const styleNote = evalRes.styleSuggestion ? ` (💡 Noch natürlicher klingt: „${evalRes.styleSuggestion}“)` : '';
         setHintMessage(`✅ Sehr gut! Dein Satz ist richtig: „${evalRes.confirmedText}“${styleNote} ⭐`);
       }
@@ -630,6 +638,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
         );
       }
     } else if (evalRes.evaluationStatus === 'needs_correction') {
+      assisted.current=true;
       playChime('whistle');
       setFeedbackStatus('wrong');
       setHintMessage(evalRes.feedback);
@@ -672,6 +681,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
           pointsEarned,
           completedAt: Date.now(),
           isVoluntaryRepeat: false,
+          wordPractice:evidence(true),
           inputMethod: activeInputMode,
           handwritingStrokes: activeInputMode === 'handwriting' && handwritingStrokes.length > 0 ? [...handwritingStrokes] : undefined,
           confirmedText: evalRes.confirmedText,
@@ -682,6 +692,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
       }
     }
 
+    if(isVoluntaryPractice)observeRepeat(true);
     setHintMessage(`Toll gelernt! Korrektur verstanden. +${pointsEarned} Punkte! ⭐`);
     onRewardStars(1, `${currentEx.title} verstanden!`);
   };
@@ -873,6 +884,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
             pointsEarned,
             completedAt: Date.now(),
             isVoluntaryRepeat: false,
+            wordPractice:evidence(),
             inputMethod: activeInputMode,
             handwritingStrokes: activeInputMode === 'handwriting' && handwritingStrokes.length > 0 ? [...handwritingStrokes] : undefined,
             confirmedText: studentAnswer,
@@ -880,6 +892,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
         }
         setHintMessage(`Super gemacht! +${pointsEarned} Punkte! ⭐ ${currentEx.solutionExplanation || ''}`);
       } else {
+        observeRepeat();
         // Section 10: Repeat attempt must not award the same required-task points again
         setHintMessage(`Super geübt! (Freiwillige Wiederholung – Punkte bereits sicher gutgeschrieben) ⭐`);
       }
@@ -947,7 +960,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
     } else {
       playChime('cheer');
       setIsCompleted(true);
-      if (onSavePauseSession) {
+      if (onSavePauseSession && (!pausedSession || resumed.current)) {
         onSavePauseSession(null);
       }
     }
@@ -956,7 +969,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
   const handleRevealSolution = () => {
     if (!currentEx) return;
     playChime('click');
-    setFeedbackStatus('revealed');
+    assisted.current=true;setFeedbackStatus('revealed');
     setHintMessage(`Lösung: "${currentEx.correctAnswer}". ${currentEx.solutionExplanation || ''}`);
   };
 
@@ -1000,6 +1013,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
     { id: 'saturday', name: 'Samstag', icon: '🏆', avatar: 'Challenge' },
   ];
 
+  if(resumeBlocked)return <section className="w-full max-w-3xl bg-white rounded-2xl p-6 border border-amber-300"><h2 className="text-xl font-bold">Pausierte Aufgabe sichern</h2><p>Deine gespeicherte Antwort bleibt erhalten. Die ursprüngliche Aufgabe konnte nicht sicher zugeordnet werden. Bitte prüfe sie mit einem Elternteil.</p></section>;
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6">
       {/* SECTION 2: REPEAT TASK MODAL */}
@@ -1764,7 +1778,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
                         type="button"
                         onClick={() => {
                           playChime('click');
-                          setRevealedWordHelp((prev) => !prev);
+                          assisted.current=true;setRevealedWordHelp((prev) => !prev);
                         }}
                         className="text-xs font-black text-indigo-600 hover:text-indigo-800 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 transition-colors"
                       >

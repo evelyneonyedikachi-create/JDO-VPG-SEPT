@@ -1,3 +1,4 @@
+import type {WordPractice} from '../services/vocabularySchedule';
 import { DayOfWeek } from '../types/lernwoerter';
 
 export type TaskVisualStatus =
@@ -10,6 +11,7 @@ export type TaskVisualStatus =
   | 'repeat'; // 🔁 Freiwillig wiederholen
 
 export interface CompletedExerciseRecord {
+  wordPractice?: WordPractice;
   id: string; // exercise ID / canonical taskId
   taskId?: string; // canonical taskId
   weekId?: string; // week identity (e.g. 'week_1')
@@ -22,7 +24,7 @@ export interface CompletedExerciseRecord {
   confirmedText?: string;
   recognizedText?: string;
   correctedText?: string;
-  evaluationStatus?: 'correct' | 'needs_correction' | 'incorrect';
+  evaluationStatus?: 'correct' | 'needs_correction' | 'incorrect' | 'correct_but_style_suggestion';
 }
 
 export interface DayTaskDetail {

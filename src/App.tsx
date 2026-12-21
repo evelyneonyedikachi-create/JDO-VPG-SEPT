@@ -1,3 +1,4 @@
+import {planWeek,viennaWeek,mastery,dueIds} from './services/vocabularySchedule';
 import React, { useState, useEffect, useMemo } from 'react';
 import {flushSync} from 'react-dom';
 import {
@@ -512,6 +513,8 @@ export default function App() {
   const [cloudInput,setCloudInput]=useState('');
   const [syncStatus,setSyncStatus]=useState<SyncState>('idle');
   const syncManager=React.useRef<ReturnType<typeof createProgressSynchronizer>|null>(null);
+  const vocabularyPlan=useMemo(()=>planWeek(curriculum.words,viennaWeek(),curriculum.vocabularySelections),[curriculum,todayKey]);
+  const revisionIds=useMemo(()=>dueIds(mastery(curriculum.words,completedRecords,mistakes),vocabularyPlan),[curriculum,completedRecords,mistakes,vocabularyPlan,todayKey]);
   const syncSnapshot=React.useRef<PersistedUserProgress>({});
   syncSnapshot.current={curriculum,starsCount,streakDays,pointsState,skippedExercises,pausedSession,
     miniExamHistory,mistakes,claimedRewards,completedExerciseRecords:completedRecords,
@@ -648,6 +651,7 @@ export default function App() {
             completedRecords,
             pausedSession,
             skippedExercises,
+            vocabularyPlan,
           });
 
           const weeklyOverview = calculateWeeklyOverview({
@@ -665,6 +669,7 @@ export default function App() {
             skippedExercises,
             weakWords: activeWeakWords,
             completedRecords,
+            vocabularyPlan,
           });
 
           return (
@@ -755,6 +760,8 @@ export default function App() {
                   onSavePauseSession={handleSavePauseSession}
                   weakWords={activeWeakWords}
                   completedRecords={completedRecords}
+                  vocabularyPlan={vocabularyPlan}
+                  revisionIds={revisionIds}
                   onRecordCompletedExercise={handleRecordCompletedExercise}
                   daysProgress={daysProgress}
                   initialExerciseId={directTargetTask?.day === activeDay ? directTargetTask.taskId : undefined}
@@ -807,6 +814,7 @@ export default function App() {
           completedRecords,
           pausedSession,
           skippedExercises,
+          vocabularyPlan,
         });
 
         const weeklyOverview = calculateWeeklyOverview({
