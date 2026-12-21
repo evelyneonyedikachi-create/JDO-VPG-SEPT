@@ -5,6 +5,8 @@ export type VideoSubject = 'Deutsch' | 'Mathematik';
  * tokens, URLs or media until content and rights are verified. Local assets
  * require redistribution rights; a protected route must enforce server access.
  */
+export interface VideoQuestion { prompt: string; options: readonly string[]; correctIndex: number; explanation: string; }
+
 export interface LearningVideo {
   id: string;
   title: string;
@@ -18,6 +20,7 @@ export interface LearningVideo {
   redistributionAuthorized: boolean;
   source: string;
   thumbnail: string;
+  questions?: readonly VideoQuestion[];
 }
 
 export const learningVideos: readonly LearningVideo[] = [];

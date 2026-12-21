@@ -1807,7 +1807,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
                   {currentEx.word && (
                     <div className="flex items-center justify-center p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-50 to-indigo-50/50 border border-slate-200">
                       <div className="w-full max-w-[480px] text-center space-y-2">
-                        <LernwortVisual word={currentEx.word} />
+                        <LernwortVisual word={currentEx.word} contextSentence={currentEx.contextSentence} />
                         {/* Recall tasks hide word context until answered */}
                         {!isRecallTask && (
                           <div className="text-xs font-black tracking-wider uppercase text-slate-500">

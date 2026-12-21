@@ -2,7 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Calculator, Film } from 'lucide-react';
 import { getReleasedVideos, type VideoSubject } from '../data/learningVideos';
 
-export function Lernvideothek() {
+import {assignableVideos, videoStatus} from '../services/videoLearning';
+import type {CompletedExerciseRecord} from '../types/progress';
+
+export function Lernvideothek({assigned=[],records=[],onAssign}: {assigned?:string[];records?:CompletedExerciseRecord[];onAssign?:(ids:string[])=>void}) {
   const [subject, setSubject] = useState<VideoSubject>('Deutsch');
   const [topic, setTopic] = useState('');
   const released = useMemo(() => getReleasedVideos(), []);
@@ -40,6 +43,10 @@ export function Lernvideothek() {
             <p className="text-slate-600">{video.topic} · {video.level} · {Math.floor(video.durationSeconds / 60)}:{String(video.durationSeconds % 60).padStart(2, '0')} Min.</p>
             <p className="font-bold text-slate-800">{video.objective}</p>
             <p className="text-slate-700">{video.summary}</p>
+            {assignableVideos().some(v=>v.id===video.id)&&onAssign&&<div className="space-y-2">
+              <button type="button" className="rounded-xl border border-sky-600 font-bold p-3" onClick={()=>onAssign(assigned.includes(video.id)?assigned.filter(id=>id!==video.id):[...assigned,video.id])}>{assigned.includes(video.id)?'Zuteilung aufheben':'Lernvideo zuteilen'}</button>
+              <p>{videoStatus(video,records).watched}% angesehen · {videoStatus(video,records).passed?'Wissenscheck bestanden':'Wissenscheck offen'}</p>
+            </div>}
           </div>
         </article>)}
       </div>}

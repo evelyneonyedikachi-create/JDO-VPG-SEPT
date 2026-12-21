@@ -324,7 +324,7 @@ export const MiniExamModal: React.FC<MiniExamModalProps> = ({
                   {/* Semantic pictures appear only during an explicit hint or after submission.
                       This avoids giving away answers in vocabulary/grammar questions. */}
                   {(hintActive || status === 'submitted') && words.some(word => word.id === currentQ.wordId) ? (
-                    <LernwortVisual word={words.find(word => word.id === currentQ.wordId)!} compact />
+                    <LernwortVisual word={words.find(word => word.id === currentQ.wordId)!} contextSentence={currentQ.sentenceWithBlank} compact />
                   ) : (
                     <div className="w-12 h-12 rounded-2xl bg-white border border-indigo-200 flex items-center justify-center shrink-0" aria-hidden="true">
                       <HelpCircle className="w-6 h-6 text-indigo-600" />

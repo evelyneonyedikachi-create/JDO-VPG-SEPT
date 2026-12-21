@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import type { LernwortItem } from '../types/lernwoerter';
 import { getLernwortImage } from '../data/lernwortImages';
 
-export default function LernwortVisual({ word, compact = false }: { word: LernwortItem; compact?: boolean }) {
-  const visual = getLernwortImage(word);
+export default function LernwortVisual({ word, compact = false, contextSentence = '' }: { word: LernwortItem; compact?: boolean; contextSentence?: string }) {
+  const visual = getLernwortImage(word, contextSentence);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const frame = compact
     ? 'w-24 sm:w-32 aspect-square shrink-0 rounded-2xl'

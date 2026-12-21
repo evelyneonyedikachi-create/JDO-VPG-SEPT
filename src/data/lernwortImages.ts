@@ -48,7 +48,7 @@ export const LERNWORT_IMAGES: Readonly<Record<string, LernwortImage>> = {
   w5_trocken: {"word":"trocken","example":"Der Boden ist trocken.","src":"/lernwoerter/trocken.webp","width":720,"height":720,"origin":"generated-photo","review":"contextual"},
   w5_gepaeck: {"word":"Gepäck","example":"Unser Gepäck steht am Bahnhof.","src":"/lernwoerter/gepaeck.webp","width":720,"height":720,"origin":"generated-photo","review":"direct"},
   w5_schmecken: {"word":"schmecken","example":"Die Suppe schmeckt gut.","src":"/lernwoerter/schmecken.webp","width":720,"height":720,"origin":"generated-photo","review":"direct"},
-  w7_schmatzen: {"word":"schmatzen","example":"Ich schmatze beim Essen.","src":"/lernwoerter/schmatzen.webp","width":414,"height":414,"origin":"generated-photo","review":"contextual"},
+  w7_schmatzen: {"word":"schmatzen","example":"Ich schmatze beim Essen.","src":"/lernwoerter/schmatzen-action.webp","width":800,"height":800,"origin":"generated-photo","review":"contextual"},
   w7_putzen: {"word":"putzen","example":"Ich putze die Zähne.","src":"/lernwoerter/putzen.webp","width":414,"height":414,"origin":"generated-photo","review":"direct"},
   w7_spitzen: {"word":"spitzen","example":"Ich spitze den Bleistift.","src":"/lernwoerter/spitzen.webp","width":800,"height":800,"origin":"founder-reviewed-generation","review":"direct"},
   w7_blitz: {"word":"Blitz","example":"Ich sehe einen Blitz am Himmel.","src":"/lernwoerter/blitz.webp","width":800,"height":800,"origin":"founder-reviewed-generation","review":"direct"},
@@ -71,9 +71,19 @@ export const LERNWORT_IMAGES: Readonly<Record<string, LernwortImage>> = {
   w9_telefonieren: {"word":"telefonieren","example":"Ich telefoniere mit Oma.","src":"/lernwoerter/telefonieren.webp","width":800,"height":800,"origin":"founder-reviewed-generation","review":"direct"},
 };
 
-export function getLernwortImage(word: Pick<LernwortItem, 'id' | 'cleanWord'>): LernwortImage | undefined {
+export const BISSIG_POSITIVE: LernwortImage = {
+  word: 'bissig', example: 'Ich gehe vorsichtig an dem bissigen Hund vorbei.',
+  src: '/lernwoerter/bissig-positive.webp', width: 800, height: 800,
+  origin: 'generated-photo', review: 'contextual',
+};
+
+export function getLernwortImage(word: Pick<LernwortItem, 'id' | 'cleanWord'>, contextSentence?: string): LernwortImage | undefined {
   const visual = LERNWORT_IMAGES[word.id];
   // Guard against a custom/edited word reusing an existing ID.
-  return visual?.word.normalize('NFC') === word.cleanWord.normalize('NFC') ? visual : undefined;
+  if (visual?.word.normalize('NFC') !== word.cleanWord.normalize('NFC')) return undefined;
+  // Retain original friendly-dog image for explicitly negated example sentences.
+  if (word.id === 'w1_bissig' && contextSentence !== undefined &&
+      !/\bnicht\s+(?:bissig\b|_+)/i.test(contextSentence)) return BISSIG_POSITIVE;
+  return visual;
 }
 

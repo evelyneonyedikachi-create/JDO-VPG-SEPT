@@ -214,7 +214,7 @@ export const LernwoerterWordExplorer: React.FC<LernwoerterWordExplorerProps> = (
                   >
                     <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                       <div className="shrink-0">
-                        <LernwortVisual word={item} compact />
+                        <LernwortVisual word={item} contextSentence={item.exampleSentence || item.sentences[0]?.text} compact />
                       </div>
 
                       <div>

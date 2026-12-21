@@ -66,11 +66,13 @@ import {
   MATH_COMPLETED_RECORDS_KEY,
 } from './services/mathProgressService';
 import { sanitizeCurriculumWords } from './services/vocabularyLinguisticService';
+import { AssignedLearningVideos } from './components/AssignedLearningVideos';
+import { assignedVideos } from './services/videoLearning';
 import { SchoolHub } from './components/SchoolHub';
 import { computeRewardPoints } from './services/rewardPointsService';
 import {mergeCompletedRecords} from './services/progressReconcile';
 
-type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne';
+type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne' | 'videos';
 
 function getTodayDayOfWeek(): DayOfWeek {
   const day = new Date().getDay(); // 0 is Sunday, 1 is Monday ...
@@ -621,7 +623,7 @@ export default function App() {
             <span className="text-xl font-black tracking-tight">LernPilot</span>
           </button>
           <nav aria-label="Hauptnavigation" className="hidden lg:flex items-center gap-1">
-            {([{id:'heute',label:'Start'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathe'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Belohnungen'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-violet-600 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>})}
+            {([{id:'heute',label:'Start'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathe'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Belohnungen'},...(assignedVideos(curriculum.videoAssignments).length?[{id:'videos',label:'Lernvideos'}]:[])] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-violet-600 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>})}
           </nav>
           <div className="flex items-center gap-2 shrink-0">
             <button onClick={()=>setCloudOpen(v=>!v)} className={'flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold '+(syncStatus==='synced'?'bg-emerald-50 text-emerald-800 border-emerald-200':'bg-slate-50 text-slate-600 border-slate-200')} title="Geräte und Synchronisierung" aria-label={'Geräte und Synchronisierung: '+syncLabels[syncStatus]}><Cloud size={16}/><span className="hidden sm:inline">{syncLabels[syncStatus]}</span></button>
@@ -630,7 +632,7 @@ export default function App() {
           </div>
         </div>
         <nav aria-label="Mobile Hauptnavigation" className="lg:hidden flex flex-wrap justify-center gap-1 px-3 pb-2">
-          {([{id:'heute',label:'Start'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathe'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Belohnungen'}] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-violet-600 text-white':'text-slate-600')}>{item.label}</button>})}
+          {([{id:'heute',label:'Start'},{id:'ueben',label:'Deutsch'},{id:'mathe',label:'Mathe'},{id:'schule',label:'Schulaufgaben'},{id:'sterne',label:'Belohnungen'},...(assignedVideos(curriculum.videoAssignments).length?[{id:'videos',label:'Lernvideos'}]:[])] as {id:MainView,label:string}[]).map(item=>{const active=item.id==='ueben'?['ueben','woerter','bildgeschichte'].includes(currentView):currentView===item.id;return <button key={item.id} aria-current={active?'page':undefined} onClick={()=>setCurrentView(item.id)} className={'px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap '+(active?'bg-violet-600 text-white':'text-slate-600')}>{item.label}</button>})}
         </nav>
         {['ueben','woerter','bildgeschichte'].includes(currentView)&&<nav aria-label="Deutsch Lernbereiche" className="border-t border-slate-100"><div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap justify-center sm:justify-start gap-2">{([{id:'ueben',label:'Tagestraining'},{id:'woerter',label:'Wortschatz'},{id:'bildgeschichte',label:'Schreibwerkstatt'}] as {id:MainView,label:string}[]).map(item=><button key={item.id} onClick={()=>setCurrentView(item.id)} aria-current={currentView===item.id?'page':undefined} className={'whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 '+(currentView===item.id?'border-violet-600 text-violet-800':'border-transparent text-slate-600')}>{item.label}</button>)}</div></nav>}
       </header>
@@ -729,6 +731,7 @@ export default function App() {
               )}
 
               {/* VIEW: SCHULE & TIER-PRÄSENTATION (3. Klasse) */}
+              {currentView === 'videos' && <AssignedLearningVideos ids={curriculum.videoAssignments||[]} records={completedRecords} onRecord={handleRecordCompletedExercise}/> }
               {currentView === 'schule' && <SchoolHub earnedWeeks={[0,1,2].filter(w=>completedRecords.some(r=>r.id==='school_igel_week_'+w))} onWeeklyReward={w=>{if(!Number.isInteger(w)||w<0||w>2||completedRecords.some(r=>r.id==='school_igel_week_'+w))return;handleRecordCompletedExercise({id:'school_igel_week_'+w,taskId:'school_igel_week_'+w,weekId:currentWeekId,day:'saturday',pointsEarned:10,completedAt:Date.now()});}} />}
 
               {/* VIEW 2: MEINE LERNWÖRTER (Word Explorer, Lernwörter 1 & 2, Flashcards, Pronoun Sentence Tables) */}

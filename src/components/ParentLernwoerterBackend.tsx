@@ -1245,7 +1245,7 @@ export const ParentLernwoerterBackend: React.FC<ParentLernwoerterBackendProps> =
           )}
 
           {activeTab === 'coverage' && <><VocabularyCoverageMonitor curriculum={curriculum} records={completedRecords} mistakes={mistakes} onSave={onSaveCurriculum}/><details className="p-4 border rounded-xl"><summary>Historischer Plan (Diagnose bis zur Umstellung)</summary>{Object.entries(validateWeeklyPlanCoverage(curriculum.words).counts).map(([word,count])=><p key={word}>{word}: {count}</p>)}</details></>}
-          {activeTab === 'videos' && <Lernvideothek />}
+          {activeTab === 'videos' && <Lernvideothek assigned={curriculum.videoAssignments} records={completedRecords} onAssign={ids=>onSaveCurriculum({...curriculum,videoAssignments:ids})} />}
 
           {/* TAB 4: MATHE-TRAINING (QA & LEHRPLAN) */}
           {activeTab === 'mathe' && (() => {

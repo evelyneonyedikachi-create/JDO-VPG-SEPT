@@ -84,6 +84,7 @@ export interface DailyExerciseSet {
 }
 
 export interface WeeklyCurriculum {
+  videoAssignments?: string[];
   vocabularySelections?: Selection[];
   id: string;
   weekNumber: number;
