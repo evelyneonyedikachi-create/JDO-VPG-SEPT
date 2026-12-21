@@ -1,3 +1,4 @@
+import {planLegacyRecovery} from './legacyRecovery.ts';
 import {legacyDifferences, reconcileProgress, sameProgress, type LegacyNormalize} from './progressReconcile.ts';
 
 export interface PersistedUserProgress {
@@ -234,6 +235,38 @@ export function createProgressSynchronizer(options:Options){
   }catch(e){if(!disposed){const status=e instanceof RequestError?e.state:'error';report(status==='invalid'||status==='unknown'?'credential':'network',e instanceof RequestError?e.code||status.toUpperCase():'CLIENT_ERROR',read());}}
   finally{busy=false;if(queued&&!disposed){queued=false;schedule();}}
  };
+ // Explicit, same-family repair only. No replacement family or destructive restore.
+ const recover=async(confirm:(message:string)=>boolean)=>{
+  if(busy||disposed||!code||familyCode()!==code||!validCode(code))return false;
+  busy=true;setStatus('checking');
+  try{
+   if(!tag)await loadBaseline();
+   if(baseline){setStatus('review');report('reconciliation-review','BASELINE_PRESENT',read());return false;}
+   const before=read(), reply=await request(code);
+   if(disposed||familyCode()!==code||!reply.data)return false;
+   const current=read(),bad=unreadableLocalFields();
+   if(bad.length||!sameProgress(before,current)){setStatus('review');report('storage','LOCAL_CHANGED_DURING_CHECK',current,reply.data,reply.revision,bad);return false;}
+   const plan=planLegacyRecovery(current,reply.data,options.normalizeLegacy);
+   if(plan.conflicts.length){setStatus('review');report('initial-review','RECOVERY_CONFLICT',current,reply.data,reply.revision,plan.conflicts);return false;}
+   const merged=summary(plan.data);
+   if(!confirm('Beide Lernstände werden zusammengeführt. Deutsch: '+merged.german+' · Mathematik: '+merged.math+' · Punkte: '+merged.points+'. Keine Aufgabe wird doppelt gewertet. Eine private Sicherung beider Stände bleibt auf diesem Gerät. Fortfahren?')){setStatus('review');return false;}
+   if(!sameProgress(current,read())||familyCode()!==code){setStatus('review');report('initial-review','LOCAL_CHANGED_DURING_CHECK',read(),reply.data,reply.revision);return false;}
+   // A storage failure must prevent the save; preserve both exact pre-merge copies.
+   const backup=JSON.stringify({createdAt:new Date().toISOString(),revision:reply.revision,local:current,cloud:reply.data});
+   try{
+    const key='jd_cloud_recovery_backup_v1';
+    if(localStorage.getItem(key)===null)localStorage.setItem(key,backup);
+    else if(localStorage.getItem(key)!==backup){const nextKey=key+'_'+Date.now();localStorage.setItem(nextKey,backup);if(localStorage.getItem(nextKey)!==backup)throw Error('backup');}
+    if(!localStorage.getItem(key))throw Error('backup');
+   }catch{setStatus('review');report('storage','RECOVERY_BACKUP_FAILED',current,reply.data,reply.revision);return false;}
+   setStatus('syncing');
+   const saved=await request(code,undefined,{protocol:3,action:'save',revision:reply.revision,data:plan.data});
+   if(disposed||familyCode()!==code||!saved.data)return false;
+   if(!sameProgress(current,read())){baseline={tag,revision:saved.revision,local:current,remote:saved.data};saveBaseline();queued=true;setStatus('pending');return false;}
+   adopt(saved);return true;
+  }catch(e){error(e);return false;}
+  finally{busy=false;if(queued&&!disposed){queued=false;schedule();}}
+ };
  const create=async()=>{
   if(busy||disposed||code)return false;
   busy=true;setStatus('syncing');
@@ -259,6 +292,7 @@ export function createProgressSynchronizer(options:Options){
   interval=setInterval(()=>{if(code&&document.visibilityState==='visible')refresh();},60000);
  };
  const stop=()=>{disposed=true;if(timer)clearTimeout(timer);if(interval)clearInterval(interval);window.removeEventListener('focus',onFocus);window.removeEventListener('online',refresh);window.removeEventListener('offline',onOffline);window.removeEventListener('storage',onStorage);document.removeEventListener('visibilitychange',onFocus);};
- return {start,stop,notify,refresh,link,create,inspect};
+ return {start,stop,notify,refresh,link,create,inspect,recover};
 }
+
 

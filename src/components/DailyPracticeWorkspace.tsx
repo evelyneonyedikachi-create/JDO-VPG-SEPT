@@ -91,6 +91,7 @@ interface DailyPracticeWorkspaceProps {
   onRecordCompletedExercise?: (record: CompletedExerciseRecord) => void;
   daysProgress?: Record<DayOfWeek, DayProgressSummary>;
   vocabularyPlan?: Plan|null;
+  calendarWeek?: string;
   revisionIds?: string[];
   initialExerciseId?: string | null;
   onClearInitialExerciseId?: () => void;
@@ -117,7 +118,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
   completedRecords = [],
   onRecordCompletedExercise,
   daysProgress,
-  vocabularyPlan,revisionIds,
+  vocabularyPlan,revisionIds,calendarWeek,
   initialExerciseId,
   onClearInitialExerciseId,
 }) => {
@@ -248,7 +249,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
       level,
       weakWords,
       skippedCount: skippedExercises.length,
-      vocabularyPlan,revisionIds,
+      vocabularyPlan,revisionIds,calendarWeek,
     });
     setDailyPlan(plan);setResumeBlocked(false);resumed.current=false;
     const exList = plan.heuteEmpfohlen;
@@ -334,7 +335,7 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
     loadExercises();
     setMistakeList([]);
     setSessionPointsEarned(0);
-  }, [currentDay, level, words, skippedExercises.length, vocabularyPlan?.week, vocabularyPlan?.group]);
+  }, [currentDay, level, words, skippedExercises.length, vocabularyPlan?.week, vocabularyPlan?.group, calendarWeek]);
 
   // Jump to specific exercise if requested from parent or day-card click
   useEffect(() => {
@@ -2508,3 +2509,4 @@ export const DailyPracticeWorkspace: React.FC<DailyPracticeWorkspaceProps> = ({
     </div>
   );
 };
+

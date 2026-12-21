@@ -8,6 +8,7 @@ const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeri
 export const viennaDate=(t=Date.now())=>fmt.format(new Date(t));
 const shift=(d:string,n:number)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 export function viennaWeek(t=Date.now()){let d=viennaDate(t);return shift(d,-((new Date(d+'T12:00:00Z').getUTCDay()+6)%7));}
+export const viennaTrainingDay=(t=Date.now()):DayOfWeek=>DAYS[(new Date(viennaDate(t)+'T12:00:00Z').getUTCDay()+6)%7]||'monday';
 export const nextWeek=(t=Date.now())=>shift(viennaWeek(t),7);
 export interface Selection {week:string;group:number}
 export type Kind='spelling'|'application';
@@ -31,7 +32,18 @@ export function planWeek(words:readonly LernwortItem[],week:string,selections:Se
 export function selectNext(c:WeeklyCurriculum,group:number,t=Date.now()):WeeklyCurriculum{if(!groups(c.words).includes(group))throw Error('Keine freigegebene Lerngruppe');const week=nextWeek(t);return {...c,vocabularySelections:[...(c.vocabularySelections||[]).filter(s=>s.week!==week),{week,group}]};}
 export const taskId=(p:Plan,d:DayOfWeek,s:Slot)=>'lp_vocab_'+p.week+'_'+d+'_'+s.kind+'_'+s.word.id;
 const scoped=(id:string)=>/^lp_(vocab|revision)_\d{4}-\d{2}-\d{2}_/.test(id)||/__lp_\d{4}-\d{2}-\d{2}$/.test(id);
-export function matchesTask(r:CompletedExerciseRecord,id:string){const actual=r.taskId||r.id;return actual===id||r.id===id||(!scoped(actual)&&!scoped(id)&&actual.startsWith(id));}
+export function matchesTask(r:CompletedExerciseRecord,id:string){
+ const actual=r.taskId||r.id;
+ if(actual===id||r.id===id)return true;
+ // Legacy IDs were recycled weekly. Only a completion made during the target
+ // Vienna calendar week can cover the temporary date-scoped legacy exercise.
+ const week=id.match(/__lp_(\d{4}-\d{2}-\d{2})$/)?.[1];
+ if(week&&week<START_WEEK&&!scoped(actual)&&Number.isFinite(r.completedAt)&&r.completedAt>0&&viennaWeek(r.completedAt)===week){
+  const legacy=id.slice(0,-('__lp_'+week).length);
+  return actual===legacy||r.id===legacy||actual.startsWith(legacy+'_');
+ }
+ return !scoped(actual)&&!scoped(id)&&(actual===id||actual.startsWith(id+'_'));
+}
 export const practiceKind=(type:string):Kind=>['picture_match','spelling_choice','missing_letters','type_word'].includes(type)?'spelling':'application';
 const legacyTypes=['picture_match','spelling_choice','missing_letters','type_word','wortart_choice','article_choice','infinitive_choice','verb_conjugation','plural_choice','adjective_form','sentence_builder','sentence_expand','sentence_linking'];
 export function mastery(words:readonly LernwortItem[],records:readonly CompletedExerciseRecord[],mistakes:readonly PracticeMistake[],now=Date.now()){
@@ -50,3 +62,4 @@ export function mastery(words:readonly LernwortItem[],records:readonly Completed
 }
 export function dueIds(m:ReturnType<typeof mastery>,p:Plan|null){return m.filter(x=>x.due&&eligible([x.word]).length&&!p?.active.some(w=>w.id===x.word.id)).sort((a,b)=>Number(b.recentMistake)-Number(a.recentMistake)||(a.revisionDue||'0000').localeCompare(b.revisionDue||'0000')).slice(0,7).map(x=>x.word.id);}
 export function resolvePausedQueue(p:PausedSessionState,candidates:GeneratedExercise[]){if(!Array.isArray(p.exerciseQueueIds)||!Number.isInteger(p.exerciseIndex)||p.exerciseIndex<0||p.exerciseIndex>=p.exerciseQueueIds.length)return null;const snap=p.exerciseQueueSnapshot;if(snap?.length===p.exerciseQueueIds.length&&snap.every((e,i)=>e.id===p.exerciseQueueIds[i]&&e.day===p.day&&e.level===p.level))return snap;const result=p.exerciseQueueIds.map(id=>candidates.find(e=>e.id===id&&e.day===p.day&&e.level===p.level));return result.every(Boolean)?result as GeneratedExercise[]:null;}
+

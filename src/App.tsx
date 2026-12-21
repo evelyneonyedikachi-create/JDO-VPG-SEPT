@@ -1,4 +1,4 @@
-import {planWeek,viennaWeek,mastery,dueIds} from './services/vocabularySchedule';
+import {planWeek,viennaWeek,viennaDate,viennaTrainingDay,mastery,dueIds,matchesTask} from './services/vocabularySchedule';
 import React, { useState, useEffect, useMemo } from 'react';
 import {flushSync} from 'react-dom';
 import {
@@ -74,26 +74,7 @@ import {mergeCompletedRecords} from './services/progressReconcile';
 
 type MainView = 'heute' | 'woerter' | 'mathe' | 'schule' | 'ueben' | 'bildgeschichte' | 'sterne' | 'videos';
 
-function getTodayDayOfWeek(): DayOfWeek {
-  const day = new Date().getDay(); // 0 is Sunday, 1 is Monday ...
-  switch (day) {
-    case 1:
-      return 'monday';
-    case 2:
-      return 'tuesday';
-    case 3:
-      return 'wednesday';
-    case 4:
-      return 'thursday';
-    case 5:
-      return 'friday';
-    case 6:
-      return 'saturday';
-    default:
-      return 'monday'; // default Sunday to Monday
-  }
-}
-
+function getTodayDayOfWeek(): DayOfWeek { return viennaTrainingDay(); }
 
 function normalizeSyncCurriculum(value:any) {
   if(!value||typeof value!=='object'||Array.isArray(value))return value;
@@ -105,7 +86,7 @@ function normalizeSyncCurriculum(value:any) {
   return cur;
 }
 const diagnosticFields:Record<string,string>={curriculum:'Lehrplan / Lernwörter',starsCount:'Sterne',streakDays:'Lernserie',pointsState:'Punktestand',skippedExercises:'Offene Aufgaben',pausedSession:'Unterbrochene Übung',miniExamHistory:'Prüfungen',mistakes:'Korrekturen',claimedRewards:'Belohnungen',completedExerciseRecords:'Deutsch-Abschlüsse',mathProgress:'Mathematik-Lernstand',learningAnswers:'Antworten und Entwürfe',storyData:'Geschichten',other:'Sonstige Lernfelder'};
-const diagnosticReasons:Record<string,string>={NO_CODE:'Kein gespeicherter Familien-Code.',INVALID_CODE:'Der Code hat ein ungültiges Format oder wurde abgelehnt.',FAMILY_NOT_FOUND:'Kein Cloud-Lernstand zu diesem Code gefunden.',READ_ONLY_OK:'Familie gefunden. Der Test hat nichts gespeichert oder geändert.',SYNC_OK:'Cloud-Lernstand erfolgreich abgeglichen.',LOCAL_EVIDENCE_DIFFERS:'Lokale Lernnachweise sind nicht vollständig durch die Cloud abgedeckt. Beide Stände bleiben unverändert.',LOCAL_CHANGED_DURING_CHECK:'Während der Prüfung wurde weitergearbeitet. Bitte erneut prüfen.',CONCURRENT_EDIT:'Beide Geräte haben dasselbe Lernfeld unterschiedlich geändert. Kein automatischer Abgleich.',DIFFERENT_LINKED_FAMILY:'Dieses Gerät gehört bereits zu einer anderen verknüpften Familie. Keine automatische Übertragung.',IDENTITY_CHANGED:'Die Geräteverknüpfung hat sich geändert. Bitte neu laden.',TIMEOUT:'Die Cloud-Anfrage hat zu lange gedauert.',NETWORK_ERROR:'Die Cloud-Anfrage konnte nicht abgeschlossen werden.',DATABASE_UNAVAILABLE:'Die Datenbank war vorübergehend nicht erreichbar.',OFFLINE:'Keine Netzwerkverbindung.',UPGRADE_REQUIRED:'Bitte die Anwendung aktualisieren.',CLIENT_ERROR:'Die Geräteprüfung konnte nicht abgeschlossen werden.'};
+const diagnosticReasons:Record<string,string>={NO_CODE:'Kein gespeicherter Familien-Code.',INVALID_CODE:'Der Code hat ein ungültiges Format oder wurde abgelehnt.',FAMILY_NOT_FOUND:'Kein Cloud-Lernstand zu diesem Code gefunden.',READ_ONLY_OK:'Familie gefunden. Der Test hat nichts gespeichert oder geändert.',SYNC_OK:'Cloud-Lernstand erfolgreich abgeglichen.',RECOVERY_CONFLICT:'Einige Lernfelder sind tatsächlich unterschiedlich bearbeitet. Es wurde nichts überschrieben. Bitte die angegebenen Felder prüfen.',RECOVERY_BACKUP_FAILED:'Die private Sicherung konnte nicht gespeichert werden. Kein Abgleich durchgeführt.',BASELINE_PRESENT:'Eine frühere Synchronisierung ist vorhanden. Bitte die normale Synchronisierung nutzen.',LOCAL_EVIDENCE_DIFFERS:'Lokale Lernnachweise sind nicht vollständig durch die Cloud abgedeckt. Beide Stände bleiben unverändert.',LOCAL_CHANGED_DURING_CHECK:'Während der Prüfung wurde weitergearbeitet. Bitte erneut prüfen.',CONCURRENT_EDIT:'Beide Geräte haben dasselbe Lernfeld unterschiedlich geändert. Kein automatischer Abgleich.',DIFFERENT_LINKED_FAMILY:'Dieses Gerät gehört bereits zu einer anderen verknüpften Familie. Keine automatische Übertragung.',IDENTITY_CHANGED:'Die Geräteverknüpfung hat sich geändert. Bitte neu laden.',TIMEOUT:'Die Cloud-Anfrage hat zu lange gedauert.',NETWORK_ERROR:'Die Cloud-Anfrage konnte nicht abgeschlossen werden.',DATABASE_UNAVAILABLE:'Die Datenbank war vorübergehend nicht erreichbar.',OFFLINE:'Keine Netzwerkverbindung.',UPGRADE_REQUIRED:'Bitte die Anwendung aktualisieren.',CLIENT_ERROR:'Die Geräteprüfung konnte nicht abgeschlossen werden.'};
 
 export default function App() {
   const [legacySyncFields] = useState(existingLocalFields);
@@ -169,7 +150,14 @@ export default function App() {
   });
 
   // Points tracking (per day, capped per week at 100 max, and cumulative for long-term reward ladder)
-  const todayKey = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const [todayKey,setTodayKey]=useState(()=>viennaDate());
+  const calendarWeek=viennaWeek(Date.parse(todayKey+'T12:00:00Z'));
+  useEffect(()=>{
+    const update=()=>{const next=viennaDate();if(next!==todayKey){setTodayKey(next);setActiveDay(viennaTrainingDay());setDirectTargetTask(null);}};
+    const timer=setInterval(update,15000);
+    window.addEventListener('focus',update);document.addEventListener('visibilitychange',update);
+    return()=>{clearInterval(timer);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);};
+  },[todayKey]);
   const currentWeekId = curriculum.id || 'week_1';
 
   // Persisted points state baseline (survives refresh even before/between exercise syncs)
@@ -240,7 +228,7 @@ export default function App() {
 
     setCompletedRecords((prev) => {
       const exists = prev.some(
-        (r) => (r.id === canonicalRecord.id || r.taskId === canonicalRecord.taskId) && r.day === canonicalRecord.day && normalizeWeekId(r.weekId) === normalizeWeekId(canonicalRecord.weekId)
+        (r) => r.day === canonicalRecord.day && normalizeWeekId(r.weekId) === normalizeWeekId(canonicalRecord.weekId) && (r.taskId===canonicalRecord.taskId || r.id===canonicalRecord.id || /__lp_\d{4}-\d{2}-\d{2}$/.test(canonicalRecord.taskId!)&&matchesTask(r,canonicalRecord.taskId!))
       );
       if (exists) return prev;
       const updated = [...prev, canonicalRecord];
@@ -530,7 +518,7 @@ export default function App() {
   const [syncDiagnostic,setSyncDiagnostic]=useState<SyncDiagnostic|null>(null);
   const [diagnosticBusy,setDiagnosticBusy]=useState(false);
   const syncManager=React.useRef<ReturnType<typeof createProgressSynchronizer>|null>(null);
-  const vocabularyPlan=useMemo(()=>planWeek(curriculum.words,viennaWeek(),curriculum.vocabularySelections),[curriculum,todayKey]);
+  const vocabularyPlan=useMemo(()=>planWeek(curriculum.words,calendarWeek,curriculum.vocabularySelections),[curriculum,todayKey]);
   const revisionIds=useMemo(()=>dueIds(mastery(curriculum.words,completedRecords,mistakes),vocabularyPlan),[curriculum,completedRecords,mistakes,vocabularyPlan,todayKey]);
   const syncSnapshot=React.useRef<PersistedUserProgress>({});
   syncSnapshot.current={curriculum,starsCount,streakDays,pointsState,skippedExercises,pausedSession,
@@ -666,6 +654,7 @@ export default function App() {
             {syncDiagnostic.local&&syncDiagnostic.cloud&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {([['Dieses Gerät',syncDiagnostic.local],['Cloud',syncDiagnostic.cloud]] as const).map(([label,data])=><div key={label} className="rounded-xl bg-slate-50 border p-3"><strong>{label}</strong><p>Deutsch: {data.german} · Mathematik: {data.math}</p><p>Punkte: {data.points} · Belohnungen: {data.rewards}</p><p>Antworten/Entwürfe: {data.answers}</p></div>)}
             </div>}
+            {cloudCode&&syncStatus==='review'&&syncDiagnostic.code==='LOCAL_EVIDENCE_DIFFERS'&&<div className="rounded-xl border border-teal-200 bg-teal-50 p-3 space-y-2"><p className="font-semibold">Vorhandene Lernstände sicher zusammenführen</p><p>Nur vereinbare Lernnachweise werden zusammengeführt. Bei echten Konflikten bleibt alles unverändert. Vor dem Speichern wird eine private Sicherung erstellt.</p><button type="button" className="bg-teal-700 text-white rounded-lg px-3 py-2 font-semibold" onClick={()=>void syncManager.current?.recover(message=>window.confirm(message))}>Lernstände prüfen und zusammenführen</button></div>}
             <button type="button" className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{const payload={...syncDiagnostic,origin:window.location.origin};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LernPilot-Diagnose-ohne-Code.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Diagnose ohne Familien-Code speichern</button>
           </div>}
           <button type="button" className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{const payload={...syncSnapshot.current,learningAnswers:collectLearningAnswers()};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LernPilot-lokaler-Lernstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Lokalen Lernstand privat sichern</button>
@@ -674,6 +663,7 @@ export default function App() {
       </section></div>}
       {/* Main Dynamic Workspace */}
       <main className="flex-1 flex flex-col items-center justify-start p-3 sm:p-6 w-full">
+        {(currentView==='heute'||currentView==='ueben'||currentView==='mathe')&&<p className="text-sm text-slate-600 font-semibold mb-3">Lernwoche ab {new Date(calendarWeek+'T12:00:00Z').toLocaleDateString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',year:'numeric'})}</p>}
         {/* VIEW 1: HEUTE (Today's Mission) */}
         {(() => {
           const daysProgress = calculateAllDaysProgress({
@@ -682,6 +672,7 @@ export default function App() {
             pausedSession,
             skippedExercises,
             vocabularyPlan,
+            calendarWeek,
           });
 
           const weeklyOverview = calculateWeeklyOverview({
@@ -700,6 +691,7 @@ export default function App() {
             weakWords: activeWeakWords,
             completedRecords,
             vocabularyPlan,
+            calendarWeek,
           });
 
           return (
@@ -792,6 +784,7 @@ export default function App() {
                   weakWords={activeWeakWords}
                   completedRecords={completedRecords}
                   vocabularyPlan={vocabularyPlan}
+                  calendarWeek={calendarWeek}
                   revisionIds={revisionIds}
                   onRecordCompletedExercise={handleRecordCompletedExercise}
                   daysProgress={daysProgress}
@@ -846,6 +839,7 @@ export default function App() {
           pausedSession,
           skippedExercises,
           vocabularyPlan,
+          calendarWeek,
         });
 
         const weeklyOverview = calculateWeeklyOverview({
@@ -900,6 +894,7 @@ export default function App() {
     </div>
   );
 }
+
 
 
 

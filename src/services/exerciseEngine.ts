@@ -1164,6 +1164,7 @@ export function generateDailyExercisePlan(params: {
   mistakes?: PracticeMistake[];
   skippedCount?: number;
   vocabularyPlan?: Plan|null;
+  calendarWeek?: string;
   revisionIds?: string[];
 }): DailyExercisePlan {
   const { day, words, level, weakWords = [], skippedCount = 0 } = params;
@@ -1507,9 +1508,9 @@ export function generateDailyExercisePlan(params: {
   const schwerpunktExtra = generateReinforcementExercises(weakWords, words, level);
 
   return {
-    heuteEmpfohlen: finalHeuteEmpfohlen,
-    nochOffen,
-    schwerpunktExtra,
+    heuteEmpfohlen: params.calendarWeek ? finalHeuteEmpfohlen.map(e=>({...e,id:e.id+"__lp_"+params.calendarWeek})) : finalHeuteEmpfohlen,
+    nochOffen: params.calendarWeek ? nochOffen.map(e=>({...e,id:e.id+"__lp_"+params.calendarWeek})) : nochOffen,
+    schwerpunktExtra: params.calendarWeek ? schwerpunktExtra.map(e=>({...e,id:e.id+"__lp_"+params.calendarWeek})) : schwerpunktExtra,
     isSaturdayLightened: day === 'saturday' && skippedCount > 0,
     skippedCount,
   };
@@ -1802,3 +1803,4 @@ export function generateMiniExam(words: LernwortItem[]): MiniExamQuestion[] {
     },
   ];
 }
+

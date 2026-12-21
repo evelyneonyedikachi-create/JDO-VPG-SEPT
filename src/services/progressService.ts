@@ -30,12 +30,14 @@ export function calculateAllDaysProgress({
   pausedSession,
   skippedExercises,
   vocabularyPlan,
+  calendarWeek,
 }: {
   words: LernwortItem[];
   completedRecords: CompletedExerciseRecord[];
   pausedSession: PausedSessionState | null;
   skippedExercises: SkippedExerciseItem[];
   vocabularyPlan?: Plan|null;
+  calendarWeek?: string;
 }): Record<DayOfWeek, DayProgressSummary> {
   const result: Partial<Record<DayOfWeek, DayProgressSummary>> = {};
 
@@ -48,6 +50,7 @@ export function calculateAllDaysProgress({
       level: 'profi',
       skippedCount: vocabularyPlan?skippedExercises.length:skippedExercises.filter((s) => s.day === day).length,
       vocabularyPlan,
+      calendarWeek,
     });
 
     const mandatoryIds = plan.heuteEmpfohlen.map((e) => e.id);
@@ -283,6 +286,7 @@ export function determineNextRecommendedTask({
   weakWords,
   completedRecords,
   vocabularyPlan,
+  calendarWeek,
 }: {
   currentDay: DayOfWeek;
   words: LernwortItem[];
@@ -292,6 +296,7 @@ export function determineNextRecommendedTask({
   weakWords: string[];
   completedRecords: CompletedExerciseRecord[];
   vocabularyPlan?: Plan|null;
+  calendarWeek?: string;
 }): NextRecommendedTask {
   // PRIORITY 1: Paused task
   if (pausedSession) {
@@ -353,6 +358,7 @@ export function determineNextRecommendedTask({
       words,
       level: 'profi',
       vocabularyPlan,
+      calendarWeek,
       skippedCount:vocabularyPlan?skippedExercises.length:0,
     });
     const completedIds = completedRecords
@@ -401,3 +407,4 @@ export function determineNextRecommendedTask({
     priorityOrder: 5,
   };
 }
+
