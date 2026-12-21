@@ -64,21 +64,46 @@ export function reconcileProgress(localBase: Data, local: Data, remoteBase: Data
  * already contains every locally persisted learning field. Otherwise review,
  * not a blind upload or a destructive cloud restore.
  */
-export function legacyCovered(fields:string[], local:Data, remote:Data): boolean {
- return fields.every(k=>{
+/** Missing legacy evidence, not merely differences in calendar-derived counters. */
+function recordCovered(local:any,remote:any):boolean {
+ const normalized=(r:any)=>isObj(r)&&r.id&&!r.taskId?{...r,taskId:r.id}:r;
+ return arr(local).every(l=>arr(remote).some(r=>sameProgress(normalized(l),normalized(r))));
+}
+function mathCovered(l:any,r:any):boolean {
+ const a=obj(l),b=obj(r);
+ if(!arr(a.completedTaskIds).every(x=>contains(arr(b.completedTaskIds),x))||
+ !recordCovered(a.completedRecords,b.completedRecords)||
+ !arr(a.recentQuestionHistory).every(x=>contains(arr(b.recentQuestionHistory),x))||
+ !arr(a.questionHistoryEntries).every(x=>contains(arr(b.questionHistoryEntries),x))||
+ n(b.currentWeekNumber||1)<n(a.currentWeekNumber||1)||
+ n(b.streakDays||1)<n(a.streakDays||1))return false;
+ // Day/week counters and the calendar date are derived, not additional permanent
+ // records. Never discard legacy points without a corresponding completion ledger.
+ const aDate=typeof a.lastActiveDate==='string'?a.lastActiveDate:'',bDate=typeof b.lastActiveDate==='string'?b.lastActiveDate:'';
+ const monday=(d:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return '';const x=new Date(d+'T12:00:00Z');if(!Number.isFinite(x.getTime()))return '';x.setUTCDate(x.getUTCDate()-((x.getUTCDay()+6)%7));return x.toISOString().slice(0,10);};
+ // Only permit lower counters when demonstrably from a later calendar period
+ // with every underlying record present. A same-period point discrepancy stays held.
+ const coveredLedger=arr(a.completedRecords).length>0;
+ if(n(a.pointsToday)>n(b.pointsToday)&&!(coveredLedger&&aDate&&bDate&&bDate>aDate))return false;
+ if(n(a.pointsWeek)>n(b.pointsWeek)&&!(coveredLedger&&monday(aDate)&&monday(bDate)>monday(aDate)))return false;
+ const known=new Set(['completedTaskIds','completedRecords','currentWeekNumber','recentQuestionHistory','questionHistoryEntries','pointsToday','pointsWeek','lastActiveDate','streakDays']);
+ return Object.keys(a).filter(k=>!known.has(k)).every(k=>sameProgress(a[k],b[k])||
+  (b[k]===undefined&&(sameProgress(a[k],{})||sameProgress(a[k],[]))));
+}
+export type LegacyNormalize=(field:string,value:any)=>any;
+export function legacyDifferences(fields:string[], local:Data, remote:Data, normalize:LegacyNormalize=(_,value)=>value):string[] {
+ return fields.filter(k=>{
   const l=local[k],r=remote[k];
-  if (l===undefined||l===null) return true;
-  if(k==='pointsState')return n(r?.cumulativePoints)>=n(l?.cumulativePoints)&&n(r?.rewardAnchor)>=n(l?.rewardAnchor);
-  if(k==='starsCount'||k==='streakDays')return n(r)>=n(l);
-  if(Array.isArray(l))return l.every(x=>contains(arr(r),x));
-  if(k==='learningAnswers')return Object.entries(obj(l)).every(([id,val])=>sameProgress(obj(r)[id],val));
-  if(k==='mathProgress'){
-   const a=obj(l),b=obj(r);
-   return arr(a.completedTaskIds).every(x=>contains(arr(b.completedTaskIds),x))
-    &&arr(a.completedRecords).every(x=>contains(arr(b.completedRecords),x))
-    &&n(b.currentWeekNumber)>=n(a.currentWeekNumber)
-    &&Object.keys(a).filter(x=>!['completedTaskIds','completedRecords','currentWeekNumber','recentQuestionHistory'].includes(x)).every(x=>sameProgress(a[x],b[x]));
-  }
-  return sameProgress(l,r);
+  if(l===undefined||l===null)return false;
+  if(k==='pointsState')return n(r?.cumulativePoints)<n(l?.cumulativePoints)||n(r?.rewardAnchor??r?.cumulativePoints)<n(l?.rewardAnchor);
+  if(k==='starsCount'||k==='streakDays')return n(r)<n(l);
+  if(k==='completedExerciseRecords')return !recordCovered(l,r);
+  if(k==='learningAnswers')return !Object.entries(obj(l)).every(([id,val])=>sameProgress(obj(r)[id],val));
+  if(k==='mathProgress')return !mathCovered(l,r);
+  if(Array.isArray(l))return !l.every(x=>contains(arr(r),x));
+  return !sameProgress(normalize(k,l),normalize(k,r));
  });
+}
+export function legacyCovered(fields:string[],local:Data,remote:Data,normalize?:LegacyNormalize):boolean {
+ return legacyDifferences(fields,local,remote,normalize).length===0;
 }

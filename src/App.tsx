@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 import {
   createProgressSynchronizer, existingLocalFields, syncLabels,
-  SyncState, familyCode, mergeLearningAnswers, collectLearningAnswers, PersistedUserProgress,
+  SyncState, type SyncDiagnostic, familyCode, mergeLearningAnswers, collectLearningAnswers, PersistedUserProgress,
 } from './services/progressSyncService';
 import { CompletedExerciseRecord } from './types/progress';
 import { getSceneImage } from './data/sceneIllustrations';
@@ -93,6 +93,19 @@ function getTodayDayOfWeek(): DayOfWeek {
       return 'monday'; // default Sunday to Monday
   }
 }
+
+
+function normalizeSyncCurriculum(value:any) {
+  if(!value||typeof value!=='object'||Array.isArray(value))return value;
+  const cur={...value};
+  if(Array.isArray(cur.scenes))cur.scenes=cur.scenes.map((scene:any)=>({...scene,imageSrc:getSceneImage(scene.id)}));
+  if(Array.isArray(cur.words))cur.words=sanitizeCurriculumWords(cur.words);
+  const existing=new Set((cur.words||[]).map((w:any)=>(w.cleanWord||w.word||'').toLowerCase()));
+  cur.words=[...(cur.words||[]),...DEFAULT_WEEK_1_WORDS.filter(dw=>!existing.has(dw.cleanWord.toLowerCase())&&!existing.has(dw.word.toLowerCase()))];
+  return cur;
+}
+const diagnosticFields:Record<string,string>={curriculum:'Lehrplan / Lernwörter',starsCount:'Sterne',streakDays:'Lernserie',pointsState:'Punktestand',skippedExercises:'Offene Aufgaben',pausedSession:'Unterbrochene Übung',miniExamHistory:'Prüfungen',mistakes:'Korrekturen',claimedRewards:'Belohnungen',completedExerciseRecords:'Deutsch-Abschlüsse',mathProgress:'Mathematik-Lernstand',learningAnswers:'Antworten und Entwürfe',storyData:'Geschichten',other:'Sonstige Lernfelder'};
+const diagnosticReasons:Record<string,string>={NO_CODE:'Kein gespeicherter Familien-Code.',INVALID_CODE:'Der Code hat ein ungültiges Format oder wurde abgelehnt.',FAMILY_NOT_FOUND:'Kein Cloud-Lernstand zu diesem Code gefunden.',READ_ONLY_OK:'Familie gefunden. Der Test hat nichts gespeichert oder geändert.',SYNC_OK:'Cloud-Lernstand erfolgreich abgeglichen.',LOCAL_EVIDENCE_DIFFERS:'Lokale Lernnachweise sind nicht vollständig durch die Cloud abgedeckt. Beide Stände bleiben unverändert.',LOCAL_CHANGED_DURING_CHECK:'Während der Prüfung wurde weitergearbeitet. Bitte erneut prüfen.',CONCURRENT_EDIT:'Beide Geräte haben dasselbe Lernfeld unterschiedlich geändert. Kein automatischer Abgleich.',DIFFERENT_LINKED_FAMILY:'Dieses Gerät gehört bereits zu einer anderen verknüpften Familie. Keine automatische Übertragung.',IDENTITY_CHANGED:'Die Geräteverknüpfung hat sich geändert. Bitte neu laden.',TIMEOUT:'Die Cloud-Anfrage hat zu lange gedauert.',NETWORK_ERROR:'Die Cloud-Anfrage konnte nicht abgeschlossen werden.',DATABASE_UNAVAILABLE:'Die Datenbank war vorübergehend nicht erreichbar.',OFFLINE:'Keine Netzwerkverbindung.',UPGRADE_REQUIRED:'Bitte die Anwendung aktualisieren.',CLIENT_ERROR:'Die Geräteprüfung konnte nicht abgeschlossen werden.'};
 
 export default function App() {
   const [legacySyncFields] = useState(existingLocalFields);
@@ -514,6 +527,8 @@ export default function App() {
   const [cloudOpen,setCloudOpen]=useState(false);
   const [cloudInput,setCloudInput]=useState('');
   const [syncStatus,setSyncStatus]=useState<SyncState>('idle');
+  const [syncDiagnostic,setSyncDiagnostic]=useState<SyncDiagnostic|null>(null);
+  const [diagnosticBusy,setDiagnosticBusy]=useState(false);
   const syncManager=React.useRef<ReturnType<typeof createProgressSynchronizer>|null>(null);
   const vocabularyPlan=useMemo(()=>planWeek(curriculum.words,viennaWeek(),curriculum.vocabularySelections),[curriculum,todayKey]);
   const revisionIds=useMemo(()=>dueIds(mastery(curriculum.words,completedRecords,mistakes),vocabularyPlan),[curriculum,completedRecords,mistakes,vocabularyPlan,todayKey]);
@@ -527,11 +542,7 @@ export default function App() {
     const apply=(remote:PersistedUserProgress)=>flushSync(()=>{
       if(remote.learningAnswers)mergeLearningAnswers(remote.learningAnswers);
       if(remote.curriculum){
-        const cur={...remote.curriculum};
-        if(Array.isArray(cur.scenes))cur.scenes=cur.scenes.map((scene:any)=>({...scene,imageSrc:getSceneImage(scene.id)}));
-        if(Array.isArray(cur.words))cur.words=sanitizeCurriculumWords(cur.words);
-        const existing=new Set((cur.words||[]).map((w:any)=>(w.cleanWord||w.word||'').toLowerCase()));
-        cur.words=[...(cur.words||[]),...DEFAULT_WEEK_1_WORDS.filter(dw=>!existing.has(dw.cleanWord.toLowerCase())&&!existing.has(dw.word.toLowerCase()))];
+        const cur=normalizeSyncCurriculum(remote.curriculum);
         setCurriculum(cur);persist('jd_curriculum_v2',cur);
       }
       if(typeof remote.starsCount==='number'){setStarsCount(remote.starsCount);persist('jd_total_stars',remote.starsCount);}
@@ -554,7 +565,7 @@ export default function App() {
         setMathProgress(prev=>{const next={...prev,...remote.mathProgress,completedTaskIds:ids,completedRecords:records};saveMathProgressToStorage(next);return next;});
       }
     });
-    const manager=createProgressSynchronizer({read:()=>syncSnapshot.current,apply,status:setSyncStatus,legacyFields:legacySyncFields,identityChanged:setCloudCode});
+    const manager=createProgressSynchronizer({read:()=>syncSnapshot.current,apply,status:setSyncStatus,legacyFields:legacySyncFields,identityChanged:setCloudCode,normalizeLegacy:(field,value)=>field==='curriculum'?normalizeSyncCurriculum(value):value,diagnostic:setSyncDiagnostic});
     syncManager.current=manager;manager.start();
     return ()=>{manager.stop();syncManager.current=null;};
   },[]);
@@ -642,7 +653,24 @@ export default function App() {
         {cloudCode&&<><label className="block text-sm font-semibold">Familien-Code<input type="password" readOnly value={cloudCode} className="block border rounded-lg p-2 w-full mt-1" /></label><div className="flex flex-wrap gap-2"><button className="border rounded-lg px-3 py-2 text-sm" onClick={()=>navigator.clipboard.writeText(cloudCode)}>Code kopieren</button><button className="bg-teal-700 text-white rounded-lg px-3 py-2 text-sm" onClick={()=>syncManager.current?.refresh()}>Jetzt synchronisieren</button></div></>}
         {(!cloudCode||syncStatus==='invalid'||syncStatus==='unknown')&&<div><label className="block font-semibold">Familien-Code vom Hauptgerät<input type="password" value={cloudInput} onChange={e=>setCloudInput(e.target.value)} autoComplete="off" className="border rounded-lg p-3 w-full"/></label><button disabled={!/^[a-zA-Z0-9_-]{32,128}$/.test(cloudInput.trim())} onClick={async()=>{if(await syncManager.current?.link(cloudInput))setCloudInput('');}} className="bg-teal-700 text-white rounded-lg p-3 mt-2 disabled:opacity-40">Verbinden</button></div>}
         {(syncStatus==='review'||syncStatus==='conflict')&&<button className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{const payload={...syncSnapshot.current,learningAnswers:collectLearningAnswers()};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LernPilot-lokaler-Lernstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Lokalen Lernstand sichern</button>}
-        {!cloudCode&&<button className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{if(window.confirm('Nur einen neuen Familien-Code erstellen, wenn deine Familie noch keinen Code besitzt. Der lokale Lernstand wird unter einem neuen Code gesichert. Fortfahren?'))void syncManager.current?.create();}}>Neuen Familien-Code erstellen</button>}
+        <details className="rounded-xl border border-slate-200 p-4 space-y-3">
+          <summary className="font-bold cursor-pointer">Für Eltern: Synchronisierungsdiagnose</summary>
+          <p>Prüft die vorhandene Verbindung ausschließlich lesend. Es werden keine Lernstände geändert und keine neue Familie angelegt.</p>
+          <button type="button" disabled={diagnosticBusy||syncStatus==='checking'||syncStatus==='syncing'} className="rounded-lg border border-teal-700 text-teal-900 p-3 font-semibold disabled:opacity-50" onClick={async()=>{setDiagnosticBusy(true);try{await syncManager.current?.inspect(cloudInput.trim()||undefined);}finally{setDiagnosticBusy(false);}}}>{diagnosticBusy?'Prüft …':'Verbindung prüfen (ohne Änderungen)'}</button>
+          {syncDiagnostic&&<div className="space-y-3" role="status">
+            <p className="font-bold">{syncDiagnostic.authenticated?'Familien-Code bestätigt':'Familien-Code nicht bestätigt'}</p>
+            <p>{diagnosticReasons[syncDiagnostic.code]||'Die Prüfung konnte nicht abgeschlossen werden. Bitte erneut versuchen.'}</p>
+            <p>Diagnose: {syncDiagnostic.code} · {new Date(syncDiagnostic.checkedAt).toLocaleString('de-AT')}</p>
+            {syncDiagnostic.cloudRevision&&<p>Letzter Cloud-Stand: {syncDiagnostic.cloudRevision}</p>}
+            {syncDiagnostic.differences.length>0&&<p className="font-semibold text-amber-900">Zu prüfen: {syncDiagnostic.differences.map(x=>diagnosticFields[x]||'Sonstige Lernfelder').join(', ')}</p>}
+            {syncDiagnostic.local&&syncDiagnostic.cloud&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([['Dieses Gerät',syncDiagnostic.local],['Cloud',syncDiagnostic.cloud]] as const).map(([label,data])=><div key={label} className="rounded-xl bg-slate-50 border p-3"><strong>{label}</strong><p>Deutsch: {data.german} · Mathematik: {data.math}</p><p>Punkte: {data.points} · Belohnungen: {data.rewards}</p><p>Antworten/Entwürfe: {data.answers}</p></div>)}
+            </div>}
+            <button type="button" className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{const payload={...syncDiagnostic,origin:window.location.origin};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LernPilot-Diagnose-ohne-Code.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Diagnose ohne Familien-Code speichern</button>
+          </div>}
+          <button type="button" className="border rounded-lg px-3 py-2 font-semibold" onClick={()=>{const payload={...syncSnapshot.current,learningAnswers:collectLearningAnswers()};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='LernPilot-lokaler-Lernstand.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Lokalen Lernstand privat sichern</button>
+        </details>
+        {!cloudCode&&syncStatus==='unlinked'&&!cloudInput.trim()&&<details className="border rounded-lg p-3"><summary>Nur für eine völlig neue Familie</summary><button className="border rounded-lg px-3 py-2 font-semibold mt-3" onClick={()=>{if(window.confirm('Nur einen neuen Familien-Code erstellen, wenn deine Familie noch keinen Code besitzt. Der lokale Lernstand wird unter einem neuen Code gesichert. Fortfahren?'))void syncManager.current?.create();}}>Neuen Familien-Code erstellen</button></details>}
       </section></div>}
       {/* Main Dynamic Workspace */}
       <main className="flex-1 flex flex-col items-center justify-start p-3 sm:p-6 w-full">
@@ -872,5 +900,6 @@ export default function App() {
     </div>
   );
 }
+
 
 
